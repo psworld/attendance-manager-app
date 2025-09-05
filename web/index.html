@@ -33,6 +33,14 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    // Recommended settings for sqflite_common_ffi_web to work.
+    var sqfliteFfiWebOptions = {
+      // Load the sqlite3.wasm file from a CDN.
+      sqlite3WasmUrl: "https://unpkg.com/sqlite3-wasm@3.45.1/dist/sqlite3.wasm"
+    };
+  </script>
+  <script src="sqflite_common_ffi_web.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

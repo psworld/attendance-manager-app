@@ -177,6 +177,8 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
 
   void _confirmDelete(BuildContext context, AttendanceRecord record) async {
     final provider = Provider.of<SubjectProvider>(context, listen: false);
+    // Store the navigator before the await call to avoid using BuildContext across an async gap.
+    final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -204,7 +206,7 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
         _refreshRecords();
         // Go back if all records are deleted
         if ((await _recordsFuture).isEmpty) {
-            Navigator.of(context).pop();
+          navigator.pop();
         }
       }
     }

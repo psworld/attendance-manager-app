@@ -74,6 +74,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _confirmReset(BuildContext context) async {
+    // Get providers before the async gap to avoid using BuildContext after an await.
+    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
+    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -94,8 +98,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (confirmed == true) {
-      final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
-      final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
       await subjectProvider.clearAllData();
       await teacherProvider.fetchAllData(); // re-sync with now-empty DB
     }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/attendance_record.dart';
@@ -25,6 +26,10 @@ class DatabaseHelper {
   }
 
   _initDatabase() async {
+    if (kIsWeb) {
+      return await openDatabase(_databaseName,
+          version: _databaseVersion, onCreate: _onCreate, onUpgrade: _onUpgrade);
+    }
     String path = join(await getDatabasesPath(), _databaseName);
     return await openDatabase(path,
         version: _databaseVersion, onCreate: _onCreate, onUpgrade: _onUpgrade);
