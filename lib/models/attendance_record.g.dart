@@ -15,6 +15,7 @@ AttendanceRecord _$AttendanceRecordFromJson(Map<String, dynamic> json) =>
       remark: json['remark'] as String?,
       teacherId: (json['teacherId'] as num?)?.toInt(),
       modality: json['modality'] as String?,
+      classCount: (json['classCount'] as num?)?.toInt() ?? 1,
     );
 
 Map<String, dynamic> _$AttendanceRecordToJson(AttendanceRecord instance) =>
@@ -26,6 +27,7 @@ Map<String, dynamic> _$AttendanceRecordToJson(AttendanceRecord instance) =>
       'remark': instance.remark,
       'teacherId': instance.teacherId,
       'modality': instance.modality,
+      'classCount': instance.classCount,
     };
 
 const _$AttendanceStatusEnumMap = {

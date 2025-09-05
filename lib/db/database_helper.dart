@@ -7,7 +7,7 @@ import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 2; // Incremented version
+  static const _databaseVersion = 3; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
@@ -49,6 +49,7 @@ class DatabaseHelper {
             remark TEXT,
             teacherId INTEGER,
             modality TEXT,
+            classCount INTEGER NOT NULL DEFAULT 1,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
             FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
           )
@@ -93,6 +94,9 @@ class DatabaseHelper {
             FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
           )
           ''');
+    }
+    if (oldVersion < 3) {
+      await db.execute('ALTER TABLE $tableRecords ADD COLUMN classCount INTEGER NOT NULL DEFAULT 1;');
     }
   }
 

@@ -30,9 +30,9 @@ class SubjectProvider extends ChangeNotifier {
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
 
     // Update subject stats
-    subject.totalClasses++;
+    subject.totalClasses += record.classCount;
     if (record.status == AttendanceStatus.attended) {
-      subject.attendedClasses++;
+      subject.attendedClasses += record.classCount;
     }
 
     await _dbHelper.updateSubject(subject);
@@ -46,9 +46,9 @@ class SubjectProvider extends ChangeNotifier {
 
   Future<void> deleteRecord(AttendanceRecord record) async {
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
-    subject.totalClasses--;
+    subject.totalClasses -= record.classCount;
     if (record.status == AttendanceStatus.attended) {
-      subject.attendedClasses--;
+      subject.attendedClasses -= record.classCount;
     }
     await _dbHelper.deleteRecord(record.id!);
     await _dbHelper.updateSubject(subject);

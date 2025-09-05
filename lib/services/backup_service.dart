@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -20,9 +21,23 @@ class BackupService {
 
   BackupService(this.subjectProvider, this.teacherProvider);
 
-  Future<void> backupData(BuildContext context) async {
+ Future<void> backupData(BuildContext context) async {
     try {
-      if (!(await Permission.storage.request().isGranted)) {
+      bool permissionGranted = false;
+      if (Platform.isAndroid) {
+        final deviceInfo = await DeviceInfoPlugin().androidInfo;
+        // On Android 13+ (SDK 33), no specific permission is needed for Downloads folder.
+        // On Android 10-12 (SDK 29-32), storage permission is needed.
+        if (deviceInfo.version.sdkInt >= 33) {
+          permissionGranted = true; 
+        } else {
+          permissionGranted = await Permission.storage.request().isGranted;
+        }
+      } else { // For iOS or other platforms, assume storage permission is needed.
+         permissionGranted = await Permission.storage.request().isGranted;
+      }
+
+      if (!permissionGranted) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Storage permission is required to create a backup.')),

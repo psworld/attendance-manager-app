@@ -23,6 +23,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
   final _teacherController = TextEditingController();
   Teacher? _selectedTeacher;
   String? _selectedModality;
+  int _classCount = 1;
 
   final List<String> _modalities = ['Lecture', 'Seminar', 'SGD', 'SDL', 'Practical', 'Other'];
 
@@ -36,6 +37,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
       remark: _remarkController.text.trim(),
       teacherId: _selectedTeacher?.id,
       modality: _selectedModality,
+      classCount: _classCount,
     );
 
     subjectProvider.markAttendance(newRecord);
@@ -138,6 +140,27 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                   _selectedModality = value;
                 });
               },
+            ),
+            const SizedBox(height: 24),
+
+            // Class Count
+            Text('Number of Classes', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: _classCount > 1
+                      ? () => setState(() => _classCount--)
+                      : null,
+                ),
+                Text('$_classCount class(es)', style: Theme.of(context).textTheme.titleLarge),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () => setState(() => _classCount++),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
 

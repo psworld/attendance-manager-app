@@ -9,6 +9,7 @@ import '../widgets/subject_card.dart';
 enum _Menu {
   backup,
   restore,
+  reset,
 }
 
 class HomeScreen extends StatefulWidget {
@@ -41,6 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
       case _Menu.restore:
         _confirmRestore(context, backupService);
         break;
+      case _Menu.reset:
+        _confirmReset(context);
+        break;
     }
   }
 
@@ -69,6 +73,34 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _confirmReset(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset All Data?'),
+        content: const Text(
+            'This will permanently delete all subjects, teachers, and records. This action cannot be undone. Are you sure?'),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Reset Data'),
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
+      final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
+      await subjectProvider.clearAllData();
+      await teacherProvider.fetchAllData(); // re-sync with now-empty DB
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -90,6 +122,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListTile(
                   leading: Icon(Icons.settings_backup_restore, color: Colors.green),
                   title: Text('Restore Data'),
+                ),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<_Menu>(
+                value: _Menu.reset,
+                child: ListTile(
+                  leading: Icon(Icons.delete_forever, color: Colors.red),
+                  title: Text('Reset All Data'),
                 ),
               ),
             ],
