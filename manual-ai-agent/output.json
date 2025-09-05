@@ -1,0 +1,199 @@
+{
+  "Structure": "C:\\Users\\pswor\\projects\\attendance_manager_app\n├── .dart_tool/\n├── .git/\n├── .idea/\n├── analysis_options.yaml\n├── android/\n│   ├── .gradle/\n│   ├── .kotlin/\n│   │   └── sessions/\n│   ├── app/\n│   │   ├── build.gradle.kts\n│   │   └── src/\n│   │       ├── debug/\n│   │       │   └── AndroidManifest.xml\n│   │       ├── main/\n│   │       │   ├── AndroidManifest.xml\n│   │       │   ├── java/\n│   │       │   │   └── io/\n│   │       │   │       └── flutter/\n│   │       │   │           └── plugins/\n│   │       │   │               └── GeneratedPluginRegistrant.java\n│   │       │   ├── kotlin/\n│   │       │   │   └── com/\n│   │       │   │       └── example/\n│   │       │   │           └── attendance_manager_app/\n│   │       │   │               └── MainActivity.kt\n│   │       │   └── res/\n│   │       │       ├── drawable/\n│   │       │       │   └── launch_background.xml\n│   │       │       ├── drawable-v21/\n│   │       │       │   └── launch_background.xml\n│   │       │       ├── mipmap-hdpi/\n│   │       │       ├── mipmap-mdpi/\n│   │       │       ├── mipmap-xhdpi/\n│   │       │       ├── mipmap-xxhdpi/\n│   │       │       ├── mipmap-xxxhdpi/\n│   │       │       ├── values/\n│   │       │       │   └── styles.xml\n│   │       │       └── values-night/\n│   │       │           └── styles.xml\n│   │       └── profile/\n│   │           └── AndroidManifest.xml\n│   ├── build.gradle.kts\n│   ├── gradle/\n│   │   └── wrapper/\n│   └── settings.gradle.kts\n├── build/\n├── ios/\n├── lib/\n│   └── main.dart\n├── manual-ai-agent/\n├── web/\n└── windows/",
+  "StructureJSON": {
+    "name": "C:\\Users\\pswor\\projects\\attendance_manager_app",
+    "type": "directory",
+    "children": [
+      {
+        "name": "analysis_options.yaml",
+        "type": "file"
+      },
+      {
+        "name": "android",
+        "type": "directory",
+        "children": [
+          {
+            "name": "app",
+            "type": "directory",
+            "children": [
+              {
+                "name": "build.gradle.kts",
+                "type": "file"
+              },
+              {
+                "name": "src",
+                "type": "directory",
+                "children": [
+                  {
+                    "name": "debug",
+                    "type": "directory",
+                    "children": [
+                      {
+                        "name": "AndroidManifest.xml",
+                        "type": "file"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "main",
+                    "type": "directory",
+                    "children": [
+                      {
+                        "name": "AndroidManifest.xml",
+                        "type": "file"
+                      },
+                      {
+                        "name": "java",
+                        "type": "directory",
+                        "children": [
+                          {
+                            "name": "io",
+                            "type": "directory",
+                            "children": [
+                              {
+                                "name": "flutter",
+                                "type": "directory",
+                                "children": [
+                                  {
+                                    "name": "plugins",
+                                    "type": "directory",
+                                    "children": [
+                                      {
+                                        "name": "GeneratedPluginRegistrant.java",
+                                        "type": "file"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "kotlin",
+                        "type": "directory",
+                        "children": [
+                          {
+                            "name": "com",
+                            "type": "directory",
+                            "children": [
+                              {
+                                "name": "example",
+                                "type": "directory",
+                                "children": [
+                                  {
+                                    "name": "attendance_manager_app",
+                                    "type": "directory",
+                                    "children": [
+                                      {
+                                        "name": "MainActivity.kt",
+                                        "type": "file"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "res",
+                        "type": "directory",
+                        "children": [
+                          {
+                            "name": "drawable",
+                            "type": "directory",
+                            "children": [
+                              {
+                                "name": "launch_background.xml",
+                                "type": "file"
+                              }
+                            ]
+                          },
+                          {
+                            "name": "drawable-v21",
+                            "type": "directory",
+                            "children": [
+                              {
+                                "name": "launch_background.xml",
+                                "type": "file"
+                              }
+                            ]
+                          },
+                          {
+                            "name": "values",
+                            "type": "directory",
+                            "children": [
+                              {
+                                "name": "styles.xml",
+                                "type": "file"
+                              }
+                            ]
+                          },
+                          {
+                            "name": "values-night",
+                            "type": "directory",
+                            "children": [
+                              {
+                                "name": "styles.xml",
+                                "type": "file"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "profile",
+                    "type": "directory",
+                    "children": [
+                      {
+                        "name": "AndroidManifest.xml",
+                        "type": "file"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "build.gradle.kts",
+            "type": "file"
+          },
+          {
+            "name": "settings.gradle.kts",
+            "type": "file"
+          }
+        ]
+      },
+      {
+        "name": "lib",
+        "type": "directory",
+        "children": [
+          {
+            "name": "main.dart",
+            "type": "file"
+          }
+        ]
+      }
+    ]
+  },
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\analysis_options.yaml": "# This file configures the analyzer, which statically analyzes Dart code to\r\n# check for errors, warnings, and lints.\r\n#\r\n# The issues identified by the analyzer are surfaced in the UI of Dart-enabled\r\n# IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be\r\n# invoked from the command line by running `flutter analyze`.\r\n\r\n# The following line activates a set of recommended lints for Flutter apps,\r\n# packages, and plugins designed to encourage good coding practices.\r\ninclude: package:flutter_lints/flutter.yaml\r\n\r\nlinter:\r\n  # The lint rules applied to this project can be customized in the\r\n  # section below to disable rules from the `package:flutter_lints/flutter.yaml`\r\n  # included above or to enable additional rules. A list of all available lints\r\n  # and their documentation is published at https://dart.dev/lints.\r\n  #\r\n  # Instead of disabling a lint rule for the entire project in the\r\n  # section below, it can also be suppressed for a single line of code\r\n  # or a specific dart file by using the `// ignore: name_of_lint` and\r\n  # `// ignore_for_file: name_of_lint` syntax on the line or in the file\r\n  # producing the lint.\r\n  rules:\r\n    # avoid_print: false  # Uncomment to disable the `avoid_print` rule\r\n    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule\r\n\r\n# Additional information about this file can be found at\r\n# https://dart.dev/guides/language/analysis-options\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\build.gradle.kts": "plugins {\r\n    id(\"com.android.application\")\r\n    id(\"kotlin-android\")\r\n    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.\r\n    id(\"dev.flutter.flutter-gradle-plugin\")\r\n}\r\n\r\nandroid {\r\n    namespace = \"com.example.attendance_manager_app\"\r\n    compileSdk = flutter.compileSdkVersion\r\n    ndkVersion = flutter.ndkVersion\r\n\r\n    compileOptions {\r\n        sourceCompatibility = JavaVersion.VERSION_11\r\n        targetCompatibility = JavaVersion.VERSION_11\r\n    }\r\n\r\n    kotlinOptions {\r\n        jvmTarget = JavaVersion.VERSION_11.toString()\r\n    }\r\n\r\n    defaultConfig {\r\n        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).\r\n        applicationId = \"com.example.attendance_manager_app\"\r\n        // You can update the following values to match your application needs.\r\n        // For more information, see: https://flutter.dev/to/review-gradle-config.\r\n        minSdk = flutter.minSdkVersion\r\n        targetSdk = flutter.targetSdkVersion\r\n        versionCode = flutter.versionCode\r\n        versionName = flutter.versionName\r\n    }\r\n\r\n    buildTypes {\r\n        release {\r\n            // TODO: Add your own signing config for the release build.\r\n            // Signing with the debug keys for now, so `flutter run --release` works.\r\n            signingConfig = signingConfigs.getByName(\"debug\")\r\n        }\r\n    }\r\n}\r\n\r\nflutter {\r\n    source = \"../..\"\r\n}\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\debug\\AndroidManifest.xml": "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\r\n    <!-- The INTERNET permission is required for development. Specifically,\r\n         the Flutter tool needs it to communicate with the running application\r\n         to allow setting breakpoints, to provide hot reload, etc.\r\n    -->\r\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\r\n</manifest>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\AndroidManifest.xml": "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\r\n    <application\r\n        android:label=\"attendance_manager_app\"\r\n        android:name=\"${applicationName}\"\r\n        android:icon=\"@mipmap/ic_launcher\">\r\n        <activity\r\n            android:name=\".MainActivity\"\r\n            android:exported=\"true\"\r\n            android:launchMode=\"singleTop\"\r\n            android:taskAffinity=\"\"\r\n            android:theme=\"@style/LaunchTheme\"\r\n            android:configChanges=\"orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode\"\r\n            android:hardwareAccelerated=\"true\"\r\n            android:windowSoftInputMode=\"adjustResize\">\r\n            <!-- Specifies an Android theme to apply to this Activity as soon as\r\n                 the Android process has started. This theme is visible to the user\r\n                 while the Flutter UI initializes. After that, this theme continues\r\n                 to determine the Window background behind the Flutter UI. -->\r\n            <meta-data\r\n              android:name=\"io.flutter.embedding.android.NormalTheme\"\r\n              android:resource=\"@style/NormalTheme\"\r\n              />\r\n            <intent-filter>\r\n                <action android:name=\"android.intent.action.MAIN\"/>\r\n                <category android:name=\"android.intent.category.LAUNCHER\"/>\r\n            </intent-filter>\r\n        </activity>\r\n        <!-- Don't delete the meta-data below.\r\n             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->\r\n        <meta-data\r\n            android:name=\"flutterEmbedding\"\r\n            android:value=\"2\" />\r\n    </application>\r\n    <!-- Required to query activities that can process text, see:\r\n         https://developer.android.com/training/package-visibility and\r\n         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.\r\n\r\n         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->\r\n    <queries>\r\n        <intent>\r\n            <action android:name=\"android.intent.action.PROCESS_TEXT\"/>\r\n            <data android:mimeType=\"text/plain\"/>\r\n        </intent>\r\n    </queries>\r\n</manifest>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\java\\io\\flutter\\plugins\\GeneratedPluginRegistrant.java": "package io.flutter.plugins;\n\nimport androidx.annotation.Keep;\nimport androidx.annotation.NonNull;\nimport io.flutter.Log;\n\nimport io.flutter.embedding.engine.FlutterEngine;\n\n/**\n * Generated file. Do not edit.\n * This file is generated by the Flutter tool based on the\n * plugins that support the Android platform.\n */\n@Keep\npublic final class GeneratedPluginRegistrant {\n  private static final String TAG = \"GeneratedPluginRegistrant\";\n  public static void registerWith(@NonNull FlutterEngine flutterEngine) {\n  }\n}\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\kotlin\\com\\example\\attendance_manager_app\\MainActivity.kt": "package com.example.attendance_manager_app\r\n\r\nimport io.flutter.embedding.android.FlutterActivity\r\n\r\nclass MainActivity : FlutterActivity()\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\res\\drawable\\launch_background.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<!-- Modify this file to customize your launch splash screen -->\r\n<layer-list xmlns:android=\"http://schemas.android.com/apk/res/android\">\r\n    <item android:drawable=\"@android:color/white\" />\r\n\r\n    <!-- You can insert your own image assets here -->\r\n    <!-- <item>\r\n        <bitmap\r\n            android:gravity=\"center\"\r\n            android:src=\"@mipmap/launch_image\" />\r\n    </item> -->\r\n</layer-list>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\res\\drawable-v21\\launch_background.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<!-- Modify this file to customize your launch splash screen -->\r\n<layer-list xmlns:android=\"http://schemas.android.com/apk/res/android\">\r\n    <item android:drawable=\"?android:colorBackground\" />\r\n\r\n    <!-- You can insert your own image assets here -->\r\n    <!-- <item>\r\n        <bitmap\r\n            android:gravity=\"center\"\r\n            android:src=\"@mipmap/launch_image\" />\r\n    </item> -->\r\n</layer-list>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\res\\values\\styles.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<resources>\r\n    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->\r\n    <style name=\"LaunchTheme\" parent=\"@android:style/Theme.Light.NoTitleBar\">\r\n        <!-- Show a splash screen on the activity. Automatically removed when\r\n             the Flutter engine draws its first frame -->\r\n        <item name=\"android:windowBackground\">@drawable/launch_background</item>\r\n    </style>\r\n    <!-- Theme applied to the Android Window as soon as the process has started.\r\n         This theme determines the color of the Android Window while your\r\n         Flutter UI initializes, as well as behind your Flutter UI while its\r\n         running.\r\n\r\n         This Theme is only used starting with V2 of Flutter's Android embedding. -->\r\n    <style name=\"NormalTheme\" parent=\"@android:style/Theme.Light.NoTitleBar\">\r\n        <item name=\"android:windowBackground\">?android:colorBackground</item>\r\n    </style>\r\n</resources>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\main\\res\\values-night\\styles.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<resources>\r\n    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is on -->\r\n    <style name=\"LaunchTheme\" parent=\"@android:style/Theme.Black.NoTitleBar\">\r\n        <!-- Show a splash screen on the activity. Automatically removed when\r\n             the Flutter engine draws its first frame -->\r\n        <item name=\"android:windowBackground\">@drawable/launch_background</item>\r\n    </style>\r\n    <!-- Theme applied to the Android Window as soon as the process has started.\r\n         This theme determines the color of the Android Window while your\r\n         Flutter UI initializes, as well as behind your Flutter UI while its\r\n         running.\r\n\r\n         This Theme is only used starting with V2 of Flutter's Android embedding. -->\r\n    <style name=\"NormalTheme\" parent=\"@android:style/Theme.Black.NoTitleBar\">\r\n        <item name=\"android:windowBackground\">?android:colorBackground</item>\r\n    </style>\r\n</resources>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\app\\src\\profile\\AndroidManifest.xml": "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\r\n    <!-- The INTERNET permission is required for development. Specifically,\r\n         the Flutter tool needs it to communicate with the running application\r\n         to allow setting breakpoints, to provide hot reload, etc.\r\n    -->\r\n    <uses-permission android:name=\"android.permission.INTERNET\"/>\r\n</manifest>\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\build.gradle.kts": "allprojects {\r\n    repositories {\r\n        google()\r\n        mavenCentral()\r\n    }\r\n}\r\n\r\nval newBuildDir: Directory =\r\n    rootProject.layout.buildDirectory\r\n        .dir(\"../../build\")\r\n        .get()\r\nrootProject.layout.buildDirectory.value(newBuildDir)\r\n\r\nsubprojects {\r\n    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)\r\n    project.layout.buildDirectory.value(newSubprojectBuildDir)\r\n}\r\nsubprojects {\r\n    project.evaluationDependsOn(\":app\")\r\n}\r\n\r\ntasks.register<Delete>(\"clean\") {\r\n    delete(rootProject.layout.buildDirectory)\r\n}\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\android\\settings.gradle.kts": "pluginManagement {\r\n    val flutterSdkPath =\r\n        run {\r\n            val properties = java.util.Properties()\r\n            file(\"local.properties\").inputStream().use { properties.load(it) }\r\n            val flutterSdkPath = properties.getProperty(\"flutter.sdk\")\r\n            require(flutterSdkPath != null) { \"flutter.sdk not set in local.properties\" }\r\n            flutterSdkPath\r\n        }\r\n\r\n    includeBuild(\"$flutterSdkPath/packages/flutter_tools/gradle\")\r\n\r\n    repositories {\r\n        google()\r\n        mavenCentral()\r\n        gradlePluginPortal()\r\n    }\r\n}\r\n\r\nplugins {\r\n    id(\"dev.flutter.flutter-plugin-loader\") version \"1.0.0\"\r\n    id(\"com.android.application\") version \"8.9.1\" apply false\r\n    id(\"org.jetbrains.kotlin.android\") version \"2.1.0\" apply false\r\n}\r\n\r\ninclude(\":app\")\r\n",
+  "C:\\Users\\pswor\\projects\\attendance_manager_app\\lib\\main.dart": "import 'package:flutter/material.dart';\r\n\r\nvoid main() {\r\n  runApp(const MyApp());\r\n}\r\n\r\nclass MyApp extends StatelessWidget {\r\n  const MyApp({super.key});\r\n\r\n  // This widget is the root of your application.\r\n  @override\r\n  Widget build(BuildContext context) {\r\n    return MaterialApp(\r\n      title: 'Flutter Demo',\r\n      theme: ThemeData(\r\n        // This is the theme of your application.\r\n        //\r\n        // TRY THIS: Try running your application with \"flutter run\". You'll see\r\n        // the application has a purple toolbar. Then, without quitting the app,\r\n        // try changing the seedColor in the colorScheme below to Colors.green\r\n        // and then invoke \"hot reload\" (save your changes or press the \"hot\r\n        // reload\" button in a Flutter-supported IDE, or press \"r\" if you used\r\n        // the command line to start the app).\r\n        //\r\n        // Notice that the counter didn't reset back to zero; the application\r\n        // state is not lost during the reload. To reset the state, use hot\r\n        // restart instead.\r\n        //\r\n        // This works for code too, not just values: Most code changes can be\r\n        // tested with just a hot reload.\r\n        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),\r\n      ),\r\n      home: const MyHomePage(title: 'Flutter Demo Home Page'),\r\n    );\r\n  }\r\n}\r\n\r\nclass MyHomePage extends StatefulWidget {\r\n  const MyHomePage({super.key, required this.title});\r\n\r\n  // This widget is the home page of your application. It is stateful, meaning\r\n  // that it has a State object (defined below) that contains fields that affect\r\n  // how it looks.\r\n\r\n  // This class is the configuration for the state. It holds the values (in this\r\n  // case the title) provided by the parent (in this case the App widget) and\r\n  // used by the build method of the State. Fields in a Widget subclass are\r\n  // always marked \"final\".\r\n\r\n  final String title;\r\n\r\n  @override\r\n  State<MyHomePage> createState() => _MyHomePageState();\r\n}\r\n\r\nclass _MyHomePageState extends State<MyHomePage> {\r\n  int _counter = 0;\r\n\r\n  void _incrementCounter() {\r\n    setState(() {\r\n      // This call to setState tells the Flutter framework that something has\r\n      // changed in this State, which causes it to rerun the build method below\r\n      // so that the display can reflect the updated values. If we changed\r\n      // _counter without calling setState(), then the build method would not be\r\n      // called again, and so nothing would appear to happen.\r\n      _counter++;\r\n    });\r\n  }\r\n\r\n  @override\r\n  Widget build(BuildContext context) {\r\n    // This method is rerun every time setState is called, for instance as done\r\n    // by the _incrementCounter method above.\r\n    //\r\n    // The Flutter framework has been optimized to make rerunning build methods\r\n    // fast, so that you can just rebuild anything that needs updating rather\r\n    // than having to individually change instances of widgets.\r\n    return Scaffold(\r\n      appBar: AppBar(\r\n        // TRY THIS: Try changing the color here to a specific color (to\r\n        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar\r\n        // change color while the other colors stay the same.\r\n        backgroundColor: Theme.of(context).colorScheme.inversePrimary,\r\n        // Here we take the value from the MyHomePage object that was created by\r\n        // the App.build method, and use it to set our appbar title.\r\n        title: Text(widget.title),\r\n      ),\r\n      body: Center(\r\n        // Center is a layout widget. It takes a single child and positions it\r\n        // in the middle of the parent.\r\n        child: Column(\r\n          // Column is also a layout widget. It takes a list of children and\r\n          // arranges them vertically. By default, it sizes itself to fit its\r\n          // children horizontally, and tries to be as tall as its parent.\r\n          //\r\n          // Column has various properties to control how it sizes itself and\r\n          // how it positions its children. Here we use mainAxisAlignment to\r\n          // center the children vertically; the main axis here is the vertical\r\n          // axis because Columns are vertical (the cross axis would be\r\n          // horizontal).\r\n          //\r\n          // TRY THIS: Invoke \"debug painting\" (choose the \"Toggle Debug Paint\"\r\n          // action in the IDE, or press \"p\" in the console), to see the\r\n          // wireframe for each widget.\r\n          mainAxisAlignment: MainAxisAlignment.center,\r\n          children: <Widget>[\r\n            const Text('You have pushed the button this many times:'),\r\n            Text(\r\n              '$_counter',\r\n              style: Theme.of(context).textTheme.headlineMedium,\r\n            ),\r\n          ],\r\n        ),\r\n      ),\r\n      floatingActionButton: FloatingActionButton(\r\n        onPressed: _incrementCounter,\r\n        tooltip: 'Increment',\r\n        child: const Icon(Icons.add),\r\n      ), // This trailing comma makes auto-formatting nicer for build methods.\r\n    );\r\n  }\r\n}\r\n"
+}

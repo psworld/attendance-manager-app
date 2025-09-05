@@ -1,0 +1,74 @@
+# This file specifies files and directories for the scanning script to ignore.
+# The syntax is the same as .gitignore.
+
+# Ignore the script's own output directory and this file
+manual-ai-agent/
+
+# IDE, OS, and Tooling specific directories
+.vscode/
+.idea/
+.idx/
+.git/
+.dart_tool/
+
+# Dependencies
+node_modules/
+pubspec.yaml
+
+# Build and distribution artifacts
+build/
+dist/
+out/
+.next/
+.gradle/
+gradlew
+gradlew.bat
+*.properties
+
+
+# Platform-specific build folders (e.g., for Flutter, React Native)
+ios/
+linux/
+windows/
+macos/
+web/
+
+# Tests and public assets (often not needed for context)
+test/
+public/
+
+# Lockfiles and environment configuration
+.gitignore
+.prettierignore
+.eslintignore
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+.env
+.env.local
+.metadata
+
+# Documentation and type definitions
+README.md
+next-env.d.ts
+
+# Common file extensions to ignore (logs, images, binaries, etc.)
+*.log
+*.DS_Store
+*.map
+*.lock
+*.iml
+*.jar
+
+# Media files
+*.ico
+*.svg
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+
+# Font files
+*.woff
+*.woff2
