@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/subject_provider.dart';
+import '../../providers/teacher_provider.dart';
 import '../../services/backup_service.dart';
 import '../widgets/add_edit_subject_dialog.dart';
 import '../widgets/subject_card.dart';
 
 enum _Menu {
-  backup, 
+  backup,
   restore,
 }
 
@@ -21,15 +22,19 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Fetch subjects when the screen is first loaded.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Fetch data from all providers
       Provider.of<SubjectProvider>(context, listen: false).fetchSubjects();
+      Provider.of<TeacherProvider>(context, listen: false).fetchAllData();
     });
   }
-  
+
   void _handleMenuSelection(_Menu item) {
-    final backupService = BackupService(Provider.of<SubjectProvider>(context, listen: false));
-    switch(item) {
+    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
+    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
+    final backupService = BackupService(subjectProvider, teacherProvider);
+
+    switch (item) {
       case _Menu.backup:
         backupService.backupData(context);
         break;
@@ -44,7 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Restore Data?'),
-        content: const Text('This will overwrite all current data. Are you sure you want to continue?'),
+        content: const Text(
+            'This will overwrite all current data. Are you sure you want to continue?'),
         actions: [
           TextButton(
             child: const Text('Cancel'),
@@ -58,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (confirmed == true) {
+      if (!context.mounted) return;
       service.restoreData(context);
     }
   }

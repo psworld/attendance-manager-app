@@ -1,9 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../models/attendance_record.dart';
 import '../../models/subject.dart';
-import '../../providers/subject_provider.dart';
+import '../screens/mark_attendance_screen.dart';
 import '../screens/record_browser_screen.dart';
 import 'add_edit_subject_dialog.dart';
 
@@ -22,9 +21,16 @@ class SubjectCard extends StatelessWidget {
     }
   }
 
+  void _navigateToMarkAttendance(BuildContext context, AttendanceStatus status) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MarkAttendanceScreen(subject: subject, status: status),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<SubjectProvider>(context, listen: false);
     final percentage = subject.currentPercentage;
     final requiredPercentage = subject.requiredPercentage.toDouble();
     final statusColor = _getPercentageColor(percentage, requiredPercentage);
@@ -74,7 +80,7 @@ class SubjectCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: percentage / 100,
                   minHeight: 8,
-                  backgroundColor: statusColor.withOpacity(0.2),
+                  backgroundColor: statusColor.withAlpha(51),
                   valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                 ),
               ),
@@ -85,8 +91,7 @@ class SubjectCard extends StatelessWidget {
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) =>
-                              RecordBrowserScreen(subject: subject),
+                          builder: (_) => RecordBrowserScreen(subject: subject),
                         ),
                       );
                     },
@@ -95,21 +100,17 @@ class SubjectCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   IconButton.filled(
-                    onPressed: () => provider.markAttendance(
-                        subject.id!, AttendanceStatus.missed),
+                    onPressed: () => _navigateToMarkAttendance(context, AttendanceStatus.missed),
                     icon: const Icon(Icons.close),
                     tooltip: 'Mark as Missed/Bunked',
                     style: IconButton.styleFrom(
-                      backgroundColor:
-                          Theme.of(context).colorScheme.errorContainer,
-                      foregroundColor:
-                          Theme.of(context).colorScheme.onErrorContainer,
+                      backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                      foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    onPressed: () => provider.markAttendance(
-                        subject.id!, AttendanceStatus.attended),
+                    onPressed: () => _navigateToMarkAttendance(context, AttendanceStatus.attended),
                     icon: const Icon(Icons.add),
                     tooltip: 'Mark as Attended',
                     style: IconButton.styleFrom(

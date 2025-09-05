@@ -3,47 +3,61 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 
+import '../db/database_helper.dart';
 import '../models/attendance_record.dart';
+import '../models/department.dart';
 import '../models/subject.dart';
+import '../models/teacher.dart';
 import '../providers/subject_provider.dart';
+import '../providers/teacher_provider.dart';
 
 class BackupService {
-  final SubjectProvider provider;
+  final SubjectProvider subjectProvider;
+  final TeacherProvider teacherProvider;
 
-  BackupService(this.provider);
+  BackupService(this.subjectProvider, this.teacherProvider);
 
   Future<void> backupData(BuildContext context) async {
     try {
-      final subjects = provider.subjects;
-      final Map<String, List<AttendanceRecord>> recordsBySubject = {};
-      for (final subject in subjects) {
-        recordsBySubject[subject.id.toString()] = await provider.getRecordsForSubject(subject.id!);
+      if (!(await Permission.storage.request().isGranted)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Storage permission is required to create a backup.')),
+          );
+        }
+        return;
       }
 
-      final List<Map<String, dynamic>> subjectJson = subjects.map((s) => s.toJson()).toList();
-      final Map<String, List<Map<String, dynamic>>> recordsJson = recordsBySubject.map((key, value) => MapEntry(key, value.map((r) => r.toJson()).toList()));
+      final subjects = subjectProvider.subjects;
+      final departments = teacherProvider.departments;
+      final teachers = teacherProvider.teachers;
+      final allRecords = await DatabaseHelper.instance.getAllRecordsAsMaps();
 
       final backupData = {
-        'subjects': subjectJson,
-        'records': recordsJson,
+        'subjects': subjects.map((s) => s.toJson()).toList(),
+        'departments': departments.map((d) => d.toJson()).toList(),
+        'teachers': teachers.map((t) => t.toJson()).toList(),
+        'records': allRecords,
       };
 
-      final jsonString = jsonEncode(backupData);
+      final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
 
-      final directory = await getTemporaryDirectory();
-      final timestamp = DateFormat('yyyy-MM-dd_HH-mm').format(DateTime.now());
+      final directory = await getDownloadsDirectory();
+      if (directory == null) {
+        throw Exception('Could not access downloads directory.');
+      }
+
+      final timestamp = DateFormat('yyyy-MM-dd_HHmmss').format(DateTime.now());
       final fileName = 'attendance_backup_$timestamp.json';
       final file = File('${directory.path}/$fileName');
       await file.writeAsString(jsonString);
 
-      await Share.shareXFiles([XFile(file.path)], text: 'Attendance Tracker Backup');
-
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Backup created successfully.')),
+          SnackBar(content: Text('Backup saved to Downloads folder as $fileName')),
         );
       }
     } catch (e) {
@@ -63,11 +77,7 @@ class BackupService {
       );
 
       if (result == null || result.files.single.path == null) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Restore cancelled.')),
-          );
-        }
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Restore cancelled.')));
         return;
       }
 
@@ -75,38 +85,64 @@ class BackupService {
       final jsonString = await file.readAsString();
       final data = jsonDecode(jsonString);
 
-      final List<Subject> subjects = (data['subjects'] as List)
-          .map((s) => Subject.fromJson(s as Map<String, dynamic>))
-          .toList();
+      // Clear all existing data
+      await subjectProvider.clearAllData(); // This also clears teachers/depts via db helper
+      await teacherProvider.fetchAllData(); // Resync provider state
       
-      final Map<String, dynamic> recordsData = data['records'];
-      final List<AttendanceRecord> records = [];
-      recordsData.forEach((key, value) {
-        final recordList = (value as List)
-            .map((r) => AttendanceRecord.fromJson(r as Map<String, dynamic>))
-            .toList();
-        records.addAll(recordList);
-      });
+      final db = DatabaseHelper.instance;
 
-      // Restore IDs to null so the database can auto-increment them.
-      final newSubjects = subjects.map((s) => s..id = null).toList();
-      final newRecords = records.map((r) => r..id = null).toList();
+      // Restore departments and map old IDs to new IDs
+      final Map<int, int> deptIdMap = {};
+      final List<Department> departments = (data['departments'] as List).map((d) => Department.fromJson(d)).toList();
+      for (var dept in departments) {
+        final oldId = dept.id!;
+        dept.id = null;
+        final newId = await db.insertDepartment(dept);
+        deptIdMap[oldId] = newId;
+      }
+
+      // Restore teachers and map old IDs to new IDs
+      final Map<int, int> teacherIdMap = {};
+      final List<Teacher> teachers = (data['teachers'] as List).map((t) => Teacher.fromJson(t)).toList();
+      for (var teacher in teachers) {
+        final oldId = teacher.id!;
+        teacher.id = null;
+        teacher.departmentId = deptIdMap[teacher.departmentId]!;
+        final newId = await db.insertTeacher(teacher);
+        teacherIdMap[oldId] = newId;
+      }
       
-      // A simple mapping from old ID to new ID will be needed if we want to preserve relationships
-      // on restore. For this simple app, we just re-insert.
+      // Restore subjects and map old IDs to new IDs
+      final Map<int, int> subjectIdMap = {};
+      final List<Subject> subjects = (data['subjects'] as List).map((s) => Subject.fromJson(s)).toList();
+      for (var subject in subjects) {
+        final oldId = subject.id!;
+        subject.id = null;
+        final newId = await db.insertSubject(subject);
+        subjectIdMap[oldId] = newId;
+      }
 
-      await provider.restoreData(newSubjects, newRecords);
+      // Restore records with updated foreign keys
+      final List<AttendanceRecord> records = (data['records'] as List).map((r) => AttendanceRecord.fromMap(r)).toList();
+      for (var record in records) {
+        record.id = null;
+        record.subjectId = subjectIdMap[record.subjectId]!;
+        if (record.teacherId != null) {
+          record.teacherId = teacherIdMap[record.teacherId];
+        }
+        await db.insertRecord(record);
+      }
+
+      // Refresh providers with new data
+      await subjectProvider.fetchSubjects();
+      await teacherProvider.fetchAllData();
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Data restored successfully.')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Data restored successfully.')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restore failed: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restore failed: $e')));
       }
     }
   }

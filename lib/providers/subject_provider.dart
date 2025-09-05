@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../db/database_helper.dart';
 import '../models/attendance_record.dart';
+import '../models/department.dart';
 import '../models/subject.dart';
+import '../models/teacher.dart';
 
 class SubjectProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
@@ -24,24 +26,17 @@ class SubjectProvider extends ChangeNotifier {
     await fetchSubjects();
   }
 
-  Future<void> deleteSubject(int id) async {
-    await _dbHelper.deleteSubject(id);
-    await fetchSubjects();
-  }
+  Future<void> markAttendance(AttendanceRecord record) async {
+    final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
 
-  Future<void> markAttendance(
-      int subjectId, AttendanceStatus status) async {
-    final subject = _subjects.firstWhere((s) => s.id == subjectId);
+    // Update subject stats
     subject.totalClasses++;
-    if (status == AttendanceStatus.attended) {
+    if (record.status == AttendanceStatus.attended) {
       subject.attendedClasses++;
     }
+
     await _dbHelper.updateSubject(subject);
-    await _dbHelper.insertRecord(AttendanceRecord(
-      subjectId: subjectId,
-      timestamp: DateTime.now(),
-      status: status,
-    ));
+    await _dbHelper.insertRecord(record);
     notifyListeners();
   }
 
@@ -60,17 +55,34 @@ class SubjectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> clearAllData() async {
+    await _dbHelper.clearAllData();
+    _subjects = [];
+    notifyListeners();
+  }
+
   Future<void> restoreData(
       List<Subject> newSubjects,
-      List<AttendanceRecord> newRecords,
-      ) async {
-    await _dbHelper.clearAllData();
+      List<Department> newDepartments,
+      List<Teacher> newTeachers,
+      List<AttendanceRecord> newRecords) async {
+    await clearAllData(); // Clears DB and notifies listeners
+
+    // This is a simplified restore. The more robust logic is in BackupService.
+    final db = DatabaseHelper.instance;
+    for (var dept in newDepartments) {
+      await db.insertDepartment(dept);
+    }
+    for (var teacher in newTeachers) {
+      await db.insertTeacher(teacher);
+    }
     for (var subject in newSubjects) {
-      await _dbHelper.insertSubject(subject);
+      await db.insertSubject(subject);
     }
     for (var record in newRecords) {
-      await _dbHelper.insertRecord(record);
+      await db.insertRecord(record);
     }
+
     await fetchSubjects();
   }
 }

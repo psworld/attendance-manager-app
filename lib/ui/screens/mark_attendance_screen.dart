@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../models/attendance_record.dart';
+import '../../models/subject.dart';
+import '../../models/teacher.dart';
+import '../../providers/subject_provider.dart';
+import '../../providers/teacher_provider.dart';
+import '../widgets/add_teacher_dialog.dart';
+
+class MarkAttendanceScreen extends StatefulWidget {
+  final Subject subject;
+  final AttendanceStatus status;
+
+  const MarkAttendanceScreen(
+      {super.key, required this.subject, required this.status});
+
+  @override
+  State<MarkAttendanceScreen> createState() => _MarkAttendanceScreenState();
+}
+
+class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
+  final _remarkController = TextEditingController();
+  final _teacherController = TextEditingController();
+  Teacher? _selectedTeacher;
+  String? _selectedModality;
+
+  final List<String> _modalities = ['Lecture', 'Seminar', 'SGD', 'SDL', 'Practical', 'Other'];
+
+  void _submit() {
+    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
+
+    final newRecord = AttendanceRecord(
+      subjectId: widget.subject.id!,
+      timestamp: DateTime.now(),
+      status: widget.status,
+      remark: _remarkController.text.trim(),
+      teacherId: _selectedTeacher?.id,
+      modality: _selectedModality,
+    );
+
+    subjectProvider.markAttendance(newRecord);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teacherProvider = Provider.of<TeacherProvider>(context);
+    final isAttended = widget.status == AttendanceStatus.attended;
+    final title = isAttended ? 'Mark Attended' : 'Mark Missed';
+    final buttonText = isAttended ? 'Confirm Attendance' : 'Confirm Absence';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('$title for ${widget.subject.name}'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Teacher Selection
+            Text('Teacher', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Autocomplete<Teacher>(
+                    displayStringForOption: (Teacher option) => option.name,
+                    optionsBuilder: (TextEditingValue textEditingValue) {
+                      if (textEditingValue.text == '') {
+                        return const Iterable<Teacher>.empty();
+                      }
+                      return teacherProvider.teachers.where((Teacher teacher) {
+                        return teacher.name
+                            .toLowerCase()
+                            .contains(textEditingValue.text.toLowerCase());
+                      });
+                    },
+                    onSelected: (Teacher selection) {
+                      setState(() {
+                        _selectedTeacher = selection;
+                        _teacherController.text = selection.name;
+                      });
+                    },
+                    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                       _teacherController.text = _selectedTeacher?.name ?? '';
+                       return TextFormField(
+                         controller: controller,
+                         focusNode: focusNode,
+                         decoration: const InputDecoration(
+                           labelText: 'Search for a teacher',
+                           border: OutlineInputBorder(),
+                         ),
+                       );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.person_add_alt_1),
+                  tooltip: 'Add New Teacher',
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const AddTeacherDialog(),
+                    );
+                  },
+                ),
+              ],
+            ),
+            if (_selectedTeacher != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8.0, left: 12.0),
+                child: Text(
+                  'Department: ${_selectedTeacher!.departmentName}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: 24),
+
+            // Modality Selection
+            Text('Modality', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedModality,
+              decoration: const InputDecoration(
+                labelText: 'Select class type',
+                border: OutlineInputBorder(),
+              ),
+              items: _modalities
+                  .map((modality) => DropdownMenuItem(
+                        value: modality,
+                        child: Text(modality),
+                      ))
+                  .toList(),
+              onChanged: (value) {
+                setState(() {
+                  _selectedModality = value;
+                });
+              },
+            ),
+            const SizedBox(height: 24),
+
+            // Remark Input
+            Text('Remark / Note', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _remarkController,
+              decoration: const InputDecoration(
+                labelText: 'Add an optional note...',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 3,
+            ),
+            const SizedBox(height: 48),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: _submit,
+            style: FilledButton.styleFrom(
+              backgroundColor: isAttended ? Colors.green.shade700 : Theme.of(context).colorScheme.error,
+              foregroundColor: isAttended ? Colors.white : Theme.of(context).colorScheme.onError,
+            ),
+            child: Text(buttonText),
+          ),
+        ),
+      ),
+    );
+  }
+}

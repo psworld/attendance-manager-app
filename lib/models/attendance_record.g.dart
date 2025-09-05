@@ -12,6 +12,9 @@ AttendanceRecord _$AttendanceRecordFromJson(Map<String, dynamic> json) =>
       subjectId: (json['subjectId'] as num).toInt(),
       timestamp: DateTime.parse(json['timestamp'] as String),
       status: $enumDecode(_$AttendanceStatusEnumMap, json['status']),
+      remark: json['remark'] as String?,
+      teacherId: (json['teacherId'] as num?)?.toInt(),
+      modality: json['modality'] as String?,
     );
 
 Map<String, dynamic> _$AttendanceRecordToJson(AttendanceRecord instance) =>
@@ -20,6 +23,9 @@ Map<String, dynamic> _$AttendanceRecordToJson(AttendanceRecord instance) =>
       'subjectId': instance.subjectId,
       'timestamp': instance.timestamp.toIso8601String(),
       'status': _$AttendanceStatusEnumMap[instance.status]!,
+      'remark': instance.remark,
+      'teacherId': instance.teacherId,
+      'modality': instance.modality,
     };
 
 const _$AttendanceStatusEnumMap = {

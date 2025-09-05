@@ -1,16 +1,19 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/attendance_record.dart';
+import '../models/department.dart';
 import '../models/subject.dart';
+import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 1;
+  static const _databaseVersion = 2; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
+  static const tableDepartments = 'departments';
+  static const tableTeachers = 'teachers';
 
-  // make this a singleton class
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
 
@@ -24,7 +27,7 @@ class DatabaseHelper {
   _initDatabase() async {
     String path = join(await getDatabasesPath(), _databaseName);
     return await openDatabase(path,
-        version: _databaseVersion, onCreate: _onCreate);
+        version: _databaseVersion, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future _onCreate(Database db, int version) async {
@@ -43,9 +46,54 @@ class DatabaseHelper {
             subjectId INTEGER NOT NULL,
             timestamp TEXT NOT NULL,
             status TEXT NOT NULL,
-            FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE
+            remark TEXT,
+            teacherId INTEGER,
+            modality TEXT,
+            FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
+            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
           )
           ''');
+    await db.execute('''
+          CREATE TABLE $tableDepartments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+          ''');
+    await db.execute('''
+          CREATE TABLE $tableTeachers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            departmentId INTEGER NOT NULL,
+            imagePath TEXT,
+            FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
+          )
+          ''');
+  }
+
+  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Add columns to records table
+      await db.execute('ALTER TABLE $tableRecords ADD COLUMN remark TEXT;');
+      await db.execute('ALTER TABLE $tableRecords ADD COLUMN teacherId INTEGER;');
+      await db.execute('ALTER TABLE $tableRecords ADD COLUMN modality TEXT;');
+
+      // Create new tables
+      await db.execute('''
+          CREATE TABLE $tableDepartments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+          ''');
+      await db.execute('''
+          CREATE TABLE $tableTeachers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            departmentId INTEGER NOT NULL,
+            imagePath TEXT,
+            FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
+          )
+          ''');
+    }
   }
 
   // Subject CRUD
@@ -62,13 +110,7 @@ class DatabaseHelper {
 
   Future<int> updateSubject(Subject subject) async {
     Database db = await instance.database;
-    return await db.update(tableSubjects, subject.toMap(),
-        where: 'id = ?', whereArgs: [subject.id]);
-  }
-
-  Future<int> deleteSubject(int id) async {
-    Database db = await instance.database;
-    return await db.delete(tableSubjects, where: 'id = ?', whereArgs: [id]);
+    return await db.update(tableSubjects, subject.toMap(), where: 'id = ?', whereArgs: [subject.id]);
   }
 
   // Record CRUD
@@ -79,8 +121,7 @@ class DatabaseHelper {
 
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
     Database db = await instance.database;
-    final res = await db.query(tableRecords,
-        where: 'subjectId = ?', whereArgs: [subjectId], orderBy: 'timestamp DESC');
+    final res = await db.query(tableRecords, where: 'subjectId = ?', whereArgs: [subjectId], orderBy: 'timestamp DESC');
     return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
   }
 
@@ -89,9 +130,41 @@ class DatabaseHelper {
     return await db.delete(tableRecords, where: 'id = ?', whereArgs: [id]);
   }
 
+  // Department CRUD
+  Future<int> insertDepartment(Department department) async {
+    Database db = await instance.database;
+    return await db.insert(tableDepartments, department.toMap(), conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<List<Department>> getAllDepartments() async {
+    Database db = await instance.database;
+    final res = await db.query(tableDepartments, orderBy: 'name ASC');
+    return res.isNotEmpty ? res.map((c) => Department.fromMap(c)).toList() : [];
+  }
+
+  // Teacher CRUD
+  Future<int> insertTeacher(Teacher teacher) async {
+    Database db = await instance.database;
+    return await db.insert(tableTeachers, teacher.toMap());
+  }
+
+  Future<List<Teacher>> getAllTeachers() async {
+    Database db = await instance.database;
+    final res = await db.query(tableTeachers, orderBy: 'name ASC');
+    return res.isNotEmpty ? res.map((c) => Teacher.fromMap(c)).toList() : [];
+  }
+
+  // Backup/Restore helpers
   Future<void> clearAllData() async {
     Database db = await instance.database;
     await db.delete(tableRecords);
     await db.delete(tableSubjects);
+    await db.delete(tableTeachers);
+    await db.delete(tableDepartments);
+  }
+
+  Future<List<Map<String, dynamic>>> getAllRecordsAsMaps() async {
+    Database db = await instance.database;
+    return await db.query(tableRecords);
   }
 }

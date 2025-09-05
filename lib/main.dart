@@ -1,4 +1,5 @@
 import 'package:attendance_manager_app/providers/subject_provider.dart';
+import 'package:attendance_manager_app/providers/teacher_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'ui/screens/home_screen.dart';
@@ -13,8 +14,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => SubjectProvider(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => SubjectProvider()),
+        ChangeNotifierProvider(create: (_) => TeacherProvider()),
+      ],
       child: MaterialApp(
         title: 'Attendance Tracker',
         debugShowCheckedModeBanner: false,
@@ -23,7 +27,7 @@ class MyApp extends StatelessWidget {
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
             seedColor: Colors.deepPurple,
-            background: const Color(0xFFF8F7FC),
+            surface: const Color(0xFFF8F7FC),
           ),
           cardTheme: const CardThemeData(color: Colors.white, elevation: 2),
         ),

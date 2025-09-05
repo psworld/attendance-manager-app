@@ -1,0 +1,76 @@
+import 'package:flutter/material.dart';
+import '../db/database_helper.dart';
+import '../models/department.dart';
+import '../models/teacher.dart';
+
+class TeacherProvider extends ChangeNotifier {
+  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  List<Department> _departments = [];
+  List<Teacher> _teachers = [];
+
+  List<Department> get departments => _departments;
+  List<Teacher> get teachers => _teachers;
+
+  TeacherProvider() {
+    fetchAllData();
+  }
+
+  Future<void> fetchAllData() async {
+    await fetchDepartments();
+    await fetchTeachers();
+  }
+
+  Future<void> fetchDepartments() async {
+    _departments = await _dbHelper.getAllDepartments();
+    notifyListeners();
+  }
+
+  Future<int> addDepartment(Department department) async {
+    final id = await _dbHelper.insertDepartment(department);
+    await fetchDepartments();
+    return id;
+  }
+
+  Future<void> fetchTeachers() async {
+    final teachersData = await _dbHelper.getAllTeachers();
+    final departmentsData = await _dbHelper.getAllDepartments();
+
+    // Create a map for quick lookup
+    final departmentMap = {for (var d in departmentsData) d.id: d.name};
+
+    _teachers = teachersData.map((teacher) {
+      teacher.departmentName = departmentMap[teacher.departmentId] ?? 'Unknown';
+      return teacher;
+    }).toList();
+
+    notifyListeners();
+  }
+
+  Future<void> addTeacher(Teacher teacher) async {
+    await _dbHelper.insertTeacher(teacher);
+    await fetchTeachers();
+  }
+
+  String? getDepartmentName(int departmentId) {
+    try {
+      return _departments.firstWhere((d) => d.id == departmentId).name;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Teacher? getTeacherById(int teacherId) {
+     try {
+      return _teachers.firstWhere((t) => t.id == teacherId);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<void> clearAllData() async {
+    await _dbHelper.clearAllData();
+    _departments = [];
+    _teachers = [];
+    notifyListeners();
+  }
+}

@@ -7,15 +7,21 @@ enum AttendanceStatus { attended, missed }
 @JsonSerializable()
 class AttendanceRecord {
   int? id;
-  final int subjectId;
+  int subjectId;
   final DateTime timestamp;
   final AttendanceStatus status;
+  String? remark;
+  int? teacherId;
+  String? modality;
 
   AttendanceRecord({
     this.id,
     required this.subjectId,
     required this.timestamp,
     required this.status,
+    this.remark,
+    this.teacherId,
+    this.modality,
   });
 
   factory AttendanceRecord.fromMap(Map<String, dynamic> map) {
@@ -24,6 +30,9 @@ class AttendanceRecord {
       subjectId: map['subjectId'],
       timestamp: DateTime.parse(map['timestamp'] as String),
       status: AttendanceStatus.values.byName(map['status'] as String),
+      remark: map['remark'],
+      teacherId: map['teacherId'],
+      modality: map['modality'],
     );
   }
 
@@ -33,6 +42,9 @@ class AttendanceRecord {
       'subjectId': subjectId,
       'timestamp': timestamp.toIso8601String(),
       'status': status.name,
+      'remark': remark,
+      'teacherId': teacherId,
+      'modality': modality,
     };
   }
 
