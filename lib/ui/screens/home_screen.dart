@@ -1,18 +1,11 @@
-import 'package:attendance_manager_app/services/test_data_service.dart';
+import 'package:attendance_manager_app/models/attendance_record.dart';
+import 'package:attendance_manager_app/models/scheduled_class_view.dart';
+import 'package:attendance_manager_app/models/subject.dart';
+import 'package:attendance_manager_app/providers/planner_provider.dart';
+import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../providers/subject_provider.dart';
-import '../../providers/teacher_provider.dart';
-import '../../services/backup_service.dart';
-import '../widgets/add_edit_subject_dialog.dart';
-import '../widgets/subject_card.dart';
-
-enum _Menu {
-  backup,
-  restore,
-  reset,
-  generateData,
-}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,193 +19,171 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Fetch data from all providers
-      Provider.of<SubjectProvider>(context, listen: false).fetchSubjects();
-      Provider.of<TeacherProvider>(context, listen: false).fetchAllData();
+      // Initial load is handled by providers' constructors
     });
-  }
-
-  void _handleMenuSelection(_Menu item) {
-    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
-    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
-    final backupService = BackupService(subjectProvider, teacherProvider);
-
-    switch (item) {
-      case _Menu.backup:
-        backupService.backupData(context);
-        break;
-      case _Menu.restore:
-        _confirmRestore(context, backupService);
-        break;
-      case _Menu.generateData:
-        _confirmGenerateData(context);
-        break;
-      case _Menu.reset:
-        _confirmReset(context);
-        break;
-    }
-  }
-
-  void _confirmRestore(BuildContext context, BackupService service) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore Data?'),
-        content: const Text(
-            'This will overwrite all current data. Are you sure you want to continue?'),
-        actions: [
-          TextButton(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          TextButton(
-            child: const Text('Restore'),
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      if (!context.mounted) return;
-      service.restoreData(context);
-    }
-  }
-
-  void _confirmGenerateData(BuildContext context) async {
-    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
-    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Generate Test Data?'),
-        content: const Text(
-            'This will permanently delete all current data and replace it with a large set of sample data for testing. Are you sure?'),
-        actions: [
-          TextButton(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.purple),
-            child: const Text('Generate'),
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      final testDataService = TestDataService(subjectProvider, teacherProvider);
-      await testDataService.generateAndInsertData();
-    }
-  }
-
-  void _confirmReset(BuildContext context) async {
-    // Get providers before the async gap to avoid using BuildContext after an await.
-    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
-    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset All Data?'),
-        content: const Text(
-            'This will permanently delete all subjects, teachers, and records. This action cannot be undone. Are you sure?'),
-        actions: [
-          TextButton(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Reset Data'),
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await subjectProvider.clearAllData();
-      await teacherProvider.fetchAllData(); // re-sync with now-empty DB
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Attendance Tracker'),
-        actions: [
-          PopupMenuButton<_Menu>(
-            onSelected: _handleMenuSelection,
-            itemBuilder: (BuildContext context) => <PopupMenuEntry<_Menu>>[
-              const PopupMenuItem<_Menu>(
-                value: _Menu.backup,
-                child: ListTile(
-                  leading: Icon(Icons.backup_outlined, color: Colors.blue),
-                  title: Text('Backup Data'),
-                ),
-              ),
-              const PopupMenuItem<_Menu>(
-                value: _Menu.restore,
-                child: ListTile(
-                  leading: Icon(Icons.settings_backup_restore, color: Colors.green),
-                  title: Text('Restore Data'),
-                ),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem<_Menu>(
-                value: _Menu.generateData,
-                child: ListTile(
-                  leading: Icon(Icons.science_outlined, color: Colors.purple),
-                  title: Text('Generate Test Data'),
-                ),
-              ),
-              const PopupMenuItem<_Menu>(
-                value: _Menu.reset,
-                child: ListTile(
-                  leading: Icon(Icons.delete_forever, color: Colors.red),
-                  title: Text('Reset All Data'),
-                ),
-              ),
-            ],
+        title: const Text('Home'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await context.read<PlannerProvider>().loadInitialSchedule();
+          await context.read<SubjectProvider>().fetchSubjects(); // Also refreshes today's records
+        },
+        child: ListView(
+          padding: const EdgeInsets.all(8.0),
+          children: const [
+            _RecordedTodaySection(),
+            SizedBox(height: 16),
+            _UpcomingClassesSection(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordedTodaySection extends StatelessWidget {
+  const _RecordedTodaySection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<SubjectProvider>(
+      builder: (context, subjectProvider, child) {
+        // This is an inefficient way to get today's records. A dedicated method is better.
+        // For now, we filter all records.
+        final today = DateTime.now();
+        final todaysRecords = subjectProvider.allRecords.where((rec) {
+          return rec.timestamp.year == today.year &&
+              rec.timestamp.month == today.month &&
+              rec.timestamp.day == today.day;
+        }).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Recorded Today', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (todaysRecords.isEmpty)
+              const Text('No classes recorded yet for today.')
+            else
+              ...todaysRecords.map((record) {
+                 final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(name: 'Unknown'));
+                return Card(
+                  child: ListTile(
+                    leading: Icon(
+                      record.status == AttendanceStatus.attended
+                          ? Icons.check_circle
+                          : Icons.cancel,
+                      color: record.status == AttendanceStatus.attended
+                          ? Colors.green
+                          : Colors.red,
+                    ),
+                    title: Text(subject.name),
+                    subtitle: Text('Recorded at ${DateFormat.jm().format(record.timestamp)}'),
+                  ),
+                );
+              })
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _UpcomingClassesSection extends StatelessWidget {
+  const _UpcomingClassesSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final planner = context.watch<PlannerProvider>();
+    final upcoming = planner.upcomingClasses;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Upcoming', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        if (upcoming.isEmpty && !planner.isLoading)
+          const Text('No upcoming classes found.'),
+        ...upcoming.map((scheduledClass) =>
+            _UpcomingClassCard(scheduledClass: scheduledClass)),
+        if (planner.isLoading)
+          const Center(child: Padding(
+            padding: EdgeInsets.all(16.0),
+            child: CircularProgressIndicator(),
+          ))
+        else
+          Center(
+            child: TextButton.icon(
+              onPressed: () => planner.loadNextDay(),
+              icon: const Icon(Icons.arrow_downward),
+              label: const Text('Load Next Day'),
+            ),
           ),
-        ],
-      ),
-      body: Consumer<SubjectProvider>(
-        builder: (context, provider, child) {
-          if (provider.subjects.isEmpty) {
-            return Center(
-              child: Text(
-                'No subjects yet.\nTap the "+" button to add your first one!',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontSize: 16,
+      ],
+    );
+  }
+}
+
+class _UpcomingClassCard extends StatelessWidget {
+  final ScheduledClassView scheduledClass;
+  const _UpcomingClassCard({required this.scheduledClass});
+
+  @override
+  Widget build(BuildContext context) {
+    final subjectProvider = context.read<SubjectProvider>();
+    final plannerProvider = context.read<PlannerProvider>();
+    final now = DateTime.now();
+    final classDateTime = DateTime(scheduledClass.date.year, scheduledClass.date.month, scheduledClass.date.day);
+
+    bool isPast = classDateTime.isBefore(DateTime(now.year, now.month, now.day));
+
+    return Card(
+      color: isPast ? Colors.grey.shade300 : null,
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(DateFormat.yMMMEd().format(scheduledClass.date), style: Theme.of(context).textTheme.titleSmall),
+            const Divider(),
+            Text(scheduledClass.subject.name, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text('${scheduledClass.startTime} - ${scheduledClass.endTime}'),
+            if(scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
+            if(scheduledClass.location != null) Text('Location: ${scheduledClass.location}'),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                FilledButton.icon(
+                  onPressed: () {
+                    final record = AttendanceRecord(subjectId: scheduledClass.subject.id!, timestamp: DateTime.now(), status: AttendanceStatus.missed);
+                    subjectProvider.markAttendance(record).then((_) => plannerProvider.loadInitialSchedule());
+                  },
+                  icon: const Icon(Icons.close),
+                  label: const Text('Missed'),
+                   style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                 ),
-              ),
-            );
-          } else {
-            return ListView.builder(
-              padding: const EdgeInsets.all(8.0),
-              itemCount: provider.subjects.length,
-              itemBuilder: (context, index) {
-                final subject = provider.subjects[index];
-                return SubjectCard(subject: subject);
-              },
-            );
-          }
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => const AddEditSubjectDialog(),
-          );
-        },
-        child: const Icon(Icons.add),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: () {
+                    final record = AttendanceRecord(subjectId: scheduledClass.subject.id!, timestamp: DateTime.now(), status: AttendanceStatus.attended);
+                    subjectProvider.markAttendance(record).then((_) => plannerProvider.loadInitialSchedule());
+                  },
+                  icon: const Icon(Icons.check),
+                  label: const Text('Attended'),
+                  style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+                ),
+              ],
+            )
+          ],
+        ),
       ),
     );
   }

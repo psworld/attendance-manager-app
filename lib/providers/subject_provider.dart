@@ -8,11 +8,15 @@ import '../models/teacher.dart';
 class SubjectProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   List<Subject> _subjects = [];
+  List<AttendanceRecord> _allRecordsCache = []; // Cache for today's records view
 
   List<Subject> get subjects => _subjects;
+  List<AttendanceRecord> get allRecords => _allRecordsCache; // Temporary for home screen
 
   Future<void> fetchSubjects() async {
     _subjects = await _dbHelper.getAllSubjects();
+    // Also fetch all records for the home screen view
+    _allRecordsCache = await _dbHelper.getRecordsForDate(DateTime.now());
     notifyListeners();
   }
 
@@ -37,7 +41,7 @@ class SubjectProvider extends ChangeNotifier {
 
     await _dbHelper.updateSubject(subject);
     await _dbHelper.insertRecord(record);
-    notifyListeners();
+    await fetchSubjects(); // This will refresh subjects and today's records
   }
 
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
@@ -58,6 +62,7 @@ class SubjectProvider extends ChangeNotifier {
   Future<void> clearAllData() async {
     await _dbHelper.clearAllData();
     _subjects = [];
+    _allRecordsCache = [];
     notifyListeners();
   }
 

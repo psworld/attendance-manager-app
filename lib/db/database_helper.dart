@@ -1,3 +1,5 @@
+import 'package:attendance_manager_app/models/schedule_exception.dart';
+import 'package:attendance_manager_app/models/timetable_entry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8,12 +10,14 @@ import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 3; // Incremented version
+  static const _databaseVersion = 4; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
   static const tableDepartments = 'departments';
   static const tableTeachers = 'teachers';
+  static const tableTimetable = 'timetable';
+  static const tableScheduleExceptions = 'schedule_exceptions';
 
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
@@ -74,6 +78,39 @@ class DatabaseHelper {
             FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
           )
           ''');
+    await _createPlannerTables(db);
+  }
+
+  Future<void> _createPlannerTables(Database db) async {
+    await db.execute('''
+          CREATE TABLE $tableTimetable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            subjectId INTEGER NOT NULL,
+            dayOfWeek INTEGER NOT NULL,
+            startTime TEXT NOT NULL,
+            endTime TEXT NOT NULL,
+            teacherId INTEGER,
+            location TEXT,
+            FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
+            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
+          )
+          ''');
+    await db.execute('''
+          CREATE TABLE $tableScheduleExceptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            status TEXT NOT NULL,
+            timetableId INTEGER,
+            subjectId INTEGER,
+            startTime TEXT,
+            endTime TEXT,
+            teacherId INTEGER,
+            location TEXT,
+            FOREIGN KEY (timetableId) REFERENCES $tableTimetable (id) ON DELETE CASCADE,
+            FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
+            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
+          )
+          ''');
   }
 
   Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -102,6 +139,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 3) {
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN classCount INTEGER NOT NULL DEFAULT 1;');
+    }
+    if (oldVersion < 4) {
+      await _createPlannerTables(db);
     }
   }
 
@@ -133,6 +173,14 @@ class DatabaseHelper {
     final res = await db.query(tableRecords, where: 'subjectId = ?', whereArgs: [subjectId], orderBy: 'timestamp DESC');
     return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
   }
+  
+  Future<List<AttendanceRecord>> getRecordsForDate(DateTime date) async {
+     Database db = await instance.database;
+     final startOfDay = DateTime(date.year, date.month, date.day).toIso8601String();
+     final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
+     final res = await db.query(tableRecords, where: 'timestamp BETWEEN ? AND ?', whereArgs: [startOfDay, endOfDay], orderBy: 'timestamp ASC');
+     return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
+  }
 
   Future<int> deleteRecord(int id) async {
     Database db = await instance.database;
@@ -163,6 +211,33 @@ class DatabaseHelper {
     return res.isNotEmpty ? res.map((c) => Teacher.fromMap(c)).toList() : [];
   }
 
+  // Timetable CRUD
+  Future<int> insertTimetableEntry(TimetableEntry entry) async {
+    Database db = await instance.database;
+    return await db.insert(tableTimetable, entry.toMap());
+  }
+
+  Future<List<TimetableEntry>> getTimetableEntriesForDay(int dayOfWeek) async {
+    Database db = await instance.database;
+    final res = await db.query(tableTimetable, where: 'dayOfWeek = ?', whereArgs: [dayOfWeek], orderBy: 'startTime ASC');
+    return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
+  }
+
+  // Exception CRUD
+  Future<int> insertScheduleException(ScheduleException exception) async {
+    Database db = await instance.database;
+    return await db.insert(tableScheduleExceptions, exception.toMap());
+  }
+
+  Future<List<ScheduleException>> getScheduleExceptionsForDateRange(DateTime start, DateTime end) async {
+    Database db = await instance.database;
+    final res = await db.query(tableScheduleExceptions, where: 'date BETWEEN ? AND ?', whereArgs: [
+      start.toIso8601String().substring(0, 10),
+      end.toIso8601String().substring(0, 10)
+    ]);
+    return res.isNotEmpty ? res.map((e) => ScheduleException.fromMap(e)).toList() : [];
+  }
+
   // Backup/Restore helpers
   Future<void> clearAllData() async {
     Database db = await instance.database;
@@ -170,6 +245,8 @@ class DatabaseHelper {
     await db.delete(tableSubjects);
     await db.delete(tableTeachers);
     await db.delete(tableDepartments);
+    await db.delete(tableTimetable);
+    await db.delete(tableScheduleExceptions);
   }
 
   Future<List<Map<String, dynamic>>> getAllRecordsAsMaps() async {

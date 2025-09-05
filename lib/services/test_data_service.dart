@@ -3,16 +3,20 @@ import 'dart:math';
 import 'package:attendance_manager_app/db/database_helper.dart';
 import 'package:attendance_manager_app/models/attendance_record.dart';
 import 'package:attendance_manager_app/models/department.dart';
+import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
+import 'package:attendance_manager_app/models/timetable_entry.dart';
+import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
 
 class TestDataService {
   final SubjectProvider subjectProvider;
   final TeacherProvider teacherProvider;
+  final PlannerProvider plannerProvider;
 
-  TestDataService(this.subjectProvider, this.teacherProvider);
+  TestDataService(this.subjectProvider, this.teacherProvider, this.plannerProvider);
 
   Future<void> generateAndInsertData() async {
     final db = DatabaseHelper.instance;
@@ -96,17 +100,19 @@ class TestDataService {
       'Pop quiz on last lecture.'
     ];
 
+    final subjectIds = <int>[];
     for (final name in subjectNames) {
       // Insert subject with initial zero counts
       final subject = Subject(name: name, requiredPercentage: 75);
       final subjectId = await db.insertSubject(subject);
+      subjectIds.add(subjectId);
 
       int attendedClasses = 0;
       int totalClasses = 0;
       int recordCount = 20 + random.nextInt(11); // 20 to 30 records
 
       for (int i = 0; i < recordCount; i++) {
-        final daysAgo = random.nextInt(90);
+        final daysAgo = random.nextInt(90) + 3; // Records from 3 to 92 days ago
         final timestamp = DateTime.now()
             .subtract(Duration(days: daysAgo, hours: random.nextInt(24)));
         final status = random.nextDouble() < 0.8
@@ -142,8 +148,51 @@ class TestDataService {
       await db.updateSubject(finalSubject);
     }
 
-    // 4. Refresh providers to update the UI
+    // 4. Generate Timetable (Recurring Schedule)
+    for (int i = 0; i < subjectIds.length; i++) {
+      final subjectId = subjectIds[i];
+      final day = (i % 5) + 1; // Monday to Friday
+      final hour = 9 + (i % 8); // 9 AM to 4 PM
+
+      final entry = TimetableEntry(
+          subjectId: subjectId,
+          dayOfWeek: day,
+          startTime: '${hour.toString().padLeft(2, '0')}:00',
+          endTime: '${(hour + 1).toString().padLeft(2, '0')}:00',
+          teacherId: teacherIds[random.nextInt(teacherIds.length)],
+          location: 'Room ${101 + i}');
+      await db.insertTimetableEntry(entry);
+    }
+
+    // 5. Generate Schedule Exceptions
+    // a) Cancel a class for tomorrow
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final recurringClassesForTomorrow = await db.getTimetableEntriesForDay(tomorrow.weekday);
+    if (recurringClassesForTomorrow.isNotEmpty) {
+      final classToCancel = recurringClassesForTomorrow.first;
+      final cancelException = ScheduleException(
+        date: tomorrow,
+        status: ExceptionStatus.cancelled,
+        timetableId: classToCancel.id,
+      );
+      await db.insertScheduleException(cancelException);
+    }
+
+    // b) Add a one-off class for the day after tomorrow
+    final dayAfterTomorrow = DateTime.now().add(const Duration(days: 2));
+    final oneOffClass = ScheduleException(
+        date: dayAfterTomorrow,
+        status: ExceptionStatus.added,
+        subjectId: subjectIds.first,
+        startTime: '14:00',
+        endTime: '16:00',
+        teacherId: teacherIds.last,
+        location: 'Auditorium');
+    await db.insertScheduleException(oneOffClass);
+
+    // 6. Refresh all providers to update the UI
     await subjectProvider.fetchSubjects();
     await teacherProvider.fetchAllData();
+    await plannerProvider.loadInitialSchedule();
   }
 }
