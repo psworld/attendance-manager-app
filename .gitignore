@@ -49,3 +49,6 @@ app.*.map.json
 /macos
 /windows
 /ios
+
+# Ai-agent related
+/manual-ai-agent/
