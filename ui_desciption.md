@@ -121,3 +121,5 @@ This screen shows a chronological list of all attendance records for a specific 
   - Upon confirmation, it opens the system file picker, filtering for `.json` files.
   - After the user selects a valid backup file, the app parses it and replaces the current data with the restored data, refreshing the UI.
   - `SnackBar`s should be used to provide feedback on the success or failure of backup/restore operations.
+
+### 7. Use sqlite for data storage.
