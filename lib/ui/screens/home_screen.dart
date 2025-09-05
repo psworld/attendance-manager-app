@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/services/test_data_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/subject_provider.dart';
@@ -10,6 +11,7 @@ enum _Menu {
   backup,
   restore,
   reset,
+  generateData,
 }
 
 class HomeScreen extends StatefulWidget {
@@ -42,6 +44,9 @@ class _HomeScreenState extends State<HomeScreen> {
       case _Menu.restore:
         _confirmRestore(context, backupService);
         break;
+      case _Menu.generateData:
+        _confirmGenerateData(context);
+        break;
       case _Menu.reset:
         _confirmReset(context);
         break;
@@ -70,6 +75,35 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirmed == true) {
       if (!context.mounted) return;
       service.restoreData(context);
+    }
+  }
+
+  void _confirmGenerateData(BuildContext context) async {
+    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
+    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Generate Test Data?'),
+        content: const Text(
+            'This will permanently delete all current data and replace it with a large set of sample data for testing. Are you sure?'),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.purple),
+            child: const Text('Generate'),
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      final testDataService = TestDataService(subjectProvider, teacherProvider);
+      await testDataService.generateAndInsertData();
     }
   }
 
@@ -127,6 +161,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem<_Menu>(
+                value: _Menu.generateData,
+                child: ListTile(
+                  leading: Icon(Icons.science_outlined, color: Colors.purple),
+                  title: Text('Generate Test Data'),
+                ),
+              ),
               const PopupMenuItem<_Menu>(
                 value: _Menu.reset,
                 child: ListTile(
