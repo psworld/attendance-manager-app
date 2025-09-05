@@ -1,0 +1,28 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'attendance_record.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+AttendanceRecord _$AttendanceRecordFromJson(Map<String, dynamic> json) =>
+    AttendanceRecord(
+      id: (json['id'] as num?)?.toInt(),
+      subjectId: (json['subjectId'] as num).toInt(),
+      timestamp: DateTime.parse(json['timestamp'] as String),
+      status: $enumDecode(_$AttendanceStatusEnumMap, json['status']),
+    );
+
+Map<String, dynamic> _$AttendanceRecordToJson(AttendanceRecord instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'subjectId': instance.subjectId,
+      'timestamp': instance.timestamp.toIso8601String(),
+      'status': _$AttendanceStatusEnumMap[instance.status]!,
+    };
+
+const _$AttendanceStatusEnumMap = {
+  AttendanceStatus.attended: 'attended',
+  AttendanceStatus.missed: 'missed',
+};
