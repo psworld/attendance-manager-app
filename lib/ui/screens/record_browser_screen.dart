@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'package:attendance_manager_app/ui/widgets/edit_attendance_record_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -165,9 +166,21 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
                 Text('Note: ${record.remark}', overflow: TextOverflow.ellipsis),
             ],
           ),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _confirmDelete(context, record),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () {
+                   showDialog(context: context, builder: (_) => EditAttendanceRecordDialog(record: record))
+                   .then((_) => _refreshRecords());
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _confirmDelete(context, record),
+              ),
+            ],
           ),
           isThreeLine: true,
         );
@@ -177,7 +190,6 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
 
   void _confirmDelete(BuildContext context, AttendanceRecord record) async {
     final provider = Provider.of<SubjectProvider>(context, listen: false);
-    // Store the navigator before the await call to avoid using BuildContext across an async gap.
     final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -202,9 +214,7 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
     if (confirmed == true) {
       await provider.deleteRecord(record);
       if (mounted) {
-        // Refresh the list of records
         _refreshRecords();
-        // Go back if all records are deleted
         if ((await _recordsFuture).isEmpty) {
           navigator.pop();
         }

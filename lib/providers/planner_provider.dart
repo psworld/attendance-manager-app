@@ -7,44 +7,54 @@ import '../db/database_helper.dart';
 
 class PlannerProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
-  
+
   List<ScheduledClassView> _upcomingClasses = [];
+  List<TimetableEntry> _timetable = [];
   int _loadedDays = 0;
   bool _isLoading = false;
 
   List<ScheduledClassView> get upcomingClasses => _upcomingClasses;
+  List<TimetableEntry> get timetable => _timetable;
   bool get isLoading => _isLoading;
 
   PlannerProvider() {
     loadInitialSchedule();
+    fetchTimetable();
+  }
+
+  Future<void> fetchTimetable() async {
+    _timetable = await _dbHelper.getAllTimetableEntries();
+    notifyListeners();
   }
 
   Future<void> loadInitialSchedule() async {
     _loadedDays = 0;
     _upcomingClasses = [];
-    await loadNextDay();
+    await loadNextDays(3); // Load initial 3 days
   }
 
-  Future<void> loadNextDay() async {
+  Future<void> loadNextDays(int days) async {
     if (_isLoading) return;
 
     _isLoading = true;
     notifyListeners();
 
-    final dateToLoad = DateTime.now().add(Duration(days: _loadedDays));
-    final newClasses = await _getCombinedScheduleForDate(dateToLoad);
-    _upcomingClasses.addAll(newClasses);
+    for (int i = 0; i < days; i++) {
+      final dateToLoad = DateTime.now().add(Duration(days: _loadedDays));
+      final newClasses = await _getCombinedScheduleForDate(dateToLoad);
+      _upcomingClasses.addAll(newClasses);
+      _loadedDays++;
+    }
+
     _upcomingClasses.sort((a, b) {
       final dateComp = a.date.compareTo(b.date);
       if (dateComp != 0) return dateComp;
       return a.startTime.compareTo(b.startTime);
     });
 
-    _loadedDays++;
     _isLoading = false;
     notifyListeners();
   }
-
 
   Future<List<ScheduledClassView>> _getCombinedScheduleForDate(DateTime date) async {
     final db = DatabaseHelper.instance;
@@ -103,14 +113,27 @@ class PlannerProvider extends ChangeNotifier {
 
     return schedule;
   }
-  
-    Future<void> addTimetableEntry(TimetableEntry entry) async {
+
+  Future<void> addTimetableEntry(TimetableEntry entry) async {
     await _dbHelper.insertTimetableEntry(entry);
-    loadInitialSchedule(); // Refresh schedule
+    await fetchTimetable();
+    await loadInitialSchedule(); // Refresh schedule
+  }
+
+  Future<void> updateTimetableEntry(TimetableEntry entry) async {
+    await _dbHelper.updateTimetableEntry(entry);
+    await fetchTimetable();
+    await loadInitialSchedule();
+  }
+
+  Future<void> deleteTimetableEntry(int id) async {
+    await _dbHelper.deleteTimetableEntry(id);
+    await fetchTimetable();
+    await loadInitialSchedule();
   }
 
   Future<void> addScheduleException(ScheduleException exception) async {
     await _dbHelper.insertScheduleException(exception);
-    loadInitialSchedule(); // Refresh schedule
+    await loadInitialSchedule(); // Refresh schedule
   }
 }

@@ -8,15 +8,19 @@ import '../models/teacher.dart';
 class SubjectProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   List<Subject> _subjects = [];
-  List<AttendanceRecord> _allRecordsCache = []; // Cache for today's records view
+  List<AttendanceRecord> _todaysRecordsCache = []; // Cache for today's records view
 
   List<Subject> get subjects => _subjects;
-  List<AttendanceRecord> get allRecords => _allRecordsCache; // Temporary for home screen
+  List<AttendanceRecord> get todaysRecords => _todaysRecordsCache; 
 
   Future<void> fetchSubjects() async {
     _subjects = await _dbHelper.getAllSubjects();
-    // Also fetch all records for the home screen view
-    _allRecordsCache = await _dbHelper.getRecordsForDate(DateTime.now());
+    await fetchTodaysRecords();
+    notifyListeners();
+  }
+
+  Future<void> fetchTodaysRecords() async {
+    _todaysRecordsCache = await _dbHelper.getRecordsForDate(DateTime.now());
     notifyListeners();
   }
 
@@ -44,6 +48,25 @@ class SubjectProvider extends ChangeNotifier {
     await fetchSubjects(); // This will refresh subjects and today's records
   }
 
+  Future<void> updateRecord(AttendanceRecord oldRecord, AttendanceRecord newRecord) async {
+    await _dbHelper.updateRecord(newRecord);
+    
+    // Recalculate stats if the status changed
+    if (oldRecord.status != newRecord.status) {
+       final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
+      // Revert old status
+      if (oldRecord.status == AttendanceStatus.attended) {
+        subject.attendedClasses -= oldRecord.classCount;
+      } 
+      // Apply new status
+      if (newRecord.status == AttendanceStatus.attended) {
+        subject.attendedClasses += newRecord.classCount;
+      }
+      await _dbHelper.updateSubject(subject);
+    }
+    await fetchSubjects();
+  }
+
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
     return await _dbHelper.getRecordsForSubject(subjectId);
   }
@@ -56,13 +79,13 @@ class SubjectProvider extends ChangeNotifier {
     }
     await _dbHelper.deleteRecord(record.id!);
     await _dbHelper.updateSubject(subject);
-    notifyListeners();
+    await fetchSubjects();
   }
 
   Future<void> clearAllData() async {
     await _dbHelper.clearAllData();
     _subjects = [];
-    _allRecordsCache = [];
+    _todaysRecordsCache = [];
     notifyListeners();
   }
 
@@ -73,7 +96,6 @@ class SubjectProvider extends ChangeNotifier {
       List<AttendanceRecord> newRecords) async {
     await clearAllData(); // Clears DB and notifies listeners
 
-    // This is a simplified restore. The more robust logic is in BackupService.
     final db = DatabaseHelper.instance;
     for (var dept in newDepartments) {
       await db.insertDepartment(dept);

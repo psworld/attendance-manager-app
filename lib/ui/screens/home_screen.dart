@@ -1,8 +1,11 @@
 import 'package:attendance_manager_app/models/attendance_record.dart';
 import 'package:attendance_manager_app/models/scheduled_class_view.dart';
 import 'package:attendance_manager_app/models/subject.dart';
+import 'package:attendance_manager_app/models/teacher.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
+import 'package:attendance_manager_app/providers/teacher_provider.dart';
+import 'package:attendance_manager_app/ui/widgets/edit_attendance_record_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Initial load is handled by providers' constructors
+      context.read<SubjectProvider>().fetchTodaysRecords();
     });
   }
 
@@ -31,8 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          await context.read<PlannerProvider>().loadInitialSchedule();
-          await context.read<SubjectProvider>().fetchSubjects(); // Also refreshes today's records
+          final plannerProvider = context.read<PlannerProvider>();
+          final subjectProvider = context.read<SubjectProvider>();
+          await plannerProvider.loadInitialSchedule();
+          await subjectProvider.fetchTodaysRecords();
         },
         child: ListView(
           padding: const EdgeInsets.all(8.0),
@@ -54,14 +60,8 @@ class _RecordedTodaySection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<SubjectProvider>(
       builder: (context, subjectProvider, child) {
-        // This is an inefficient way to get today's records. A dedicated method is better.
-        // For now, we filter all records.
-        final today = DateTime.now();
-        final todaysRecords = subjectProvider.allRecords.where((rec) {
-          return rec.timestamp.year == today.year &&
-              rec.timestamp.month == today.month &&
-              rec.timestamp.day == today.day;
-        }).toList();
+        final todaysRecords = subjectProvider.todaysRecords;
+        final teachers = context.watch<TeacherProvider>().teachers;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,22 +69,41 @@ class _RecordedTodaySection extends StatelessWidget {
             Text('Recorded Today', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             if (todaysRecords.isEmpty)
-              const Text('No classes recorded yet for today.')
+              const Card(child: ListTile(title: Text('No classes recorded yet for today.')))
             else
               ...todaysRecords.map((record) {
-                 final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(name: 'Unknown'));
+                final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(name: 'Unknown'));
+                
+                Teacher? teacher;
+                if (record.teacherId != null) {
+                  final matchingTeachers = teachers.where((t) => t.id == record.teacherId);
+                  if (matchingTeachers.isNotEmpty) {
+                    teacher = matchingTeachers.first;
+                  }
+                }
+
                 return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      record.status == AttendanceStatus.attended
-                          ? Icons.check_circle
-                          : Icons.cancel,
-                      color: record.status == AttendanceStatus.attended
-                          ? Colors.green
-                          : Colors.red,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                       showDialog(context: context, builder: (_) => EditAttendanceRecordDialog(record: record));
+                    },
+                    child: ListTile(
+                      leading: Icon(
+                        record.status == AttendanceStatus.attended ? Icons.check_circle : Icons.cancel,
+                        color: record.status == AttendanceStatus.attended ? Colors.green : Colors.red,
+                      ),
+                      title: Text(subject.name),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Recorded at ${DateFormat.jm().format(record.timestamp)}'),
+                           if (teacher != null) Text('With: ${teacher.name}'),
+                           if (record.remark != null && record.remark!.isNotEmpty) Text('Note: ${record.remark}'),
+                        ],
+                      ),
+                      isThreeLine: (teacher != null || (record.remark != null && record.remark!.isNotEmpty)),
                     ),
-                    title: Text(subject.name),
-                    subtitle: Text('Recorded at ${DateFormat.jm().format(record.timestamp)}'),
                   ),
                 );
               })
@@ -109,18 +128,14 @@ class _UpcomingClassesSection extends StatelessWidget {
         Text('Upcoming', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         if (upcoming.isEmpty && !planner.isLoading)
-          const Text('No upcoming classes found.'),
-        ...upcoming.map((scheduledClass) =>
-            _UpcomingClassCard(scheduledClass: scheduledClass)),
+          const Card(child: ListTile(title: Text('No upcoming classes found.'))),
+        ...upcoming.map((scheduledClass) => _UpcomingClassCard(scheduledClass: scheduledClass)),
         if (planner.isLoading)
-          const Center(child: Padding(
-            padding: EdgeInsets.all(16.0),
-            child: CircularProgressIndicator(),
-          ))
+          const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()))
         else
           Center(
             child: TextButton.icon(
-              onPressed: () => planner.loadNextDay(),
+              onPressed: () => planner.loadNextDays(1),
               icon: const Icon(Icons.arrow_downward),
               label: const Text('Load Next Day'),
             ),
@@ -134,55 +149,88 @@ class _UpcomingClassCard extends StatelessWidget {
   final ScheduledClassView scheduledClass;
   const _UpcomingClassCard({required this.scheduledClass});
 
-  @override
-  Widget build(BuildContext context) {
+  void _markAttendance(BuildContext context, AttendanceStatus status) async {
     final subjectProvider = context.read<SubjectProvider>();
     final plannerProvider = context.read<PlannerProvider>();
-    final now = DateTime.now();
-    final classDateTime = DateTime(scheduledClass.date.year, scheduledClass.date.month, scheduledClass.date.day);
 
-    bool isPast = classDateTime.isBefore(DateTime(now.year, now.month, now.day));
+    final remarkController = TextEditingController();
+
+    final bool? confirmed = await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: Text('Mark as ${status.name}'),
+              content: TextField(
+                controller: remarkController,
+                decoration: const InputDecoration(labelText: 'Add an optional remark...'),
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Confirm')),
+              ],
+            ));
+
+    if (confirmed == true) {
+      final record = AttendanceRecord(
+        subjectId: scheduledClass.subject.id!,
+        timestamp: DateTime.now(),
+        status: status,
+        remark: remarkController.text.trim(),
+        teacherId: scheduledClass.teacher?.id,
+        modality: 'Scheduled',
+      );
+      await subjectProvider.markAttendance(record);
+      await plannerProvider.loadInitialSchedule();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final classDate = scheduledClass.date;
+    bool isPast = classDate.isBefore(DateTime(now.year, now.month, now.day));
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       color: isPast ? Colors.grey.shade300 : null,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(DateFormat.yMMMEd().format(scheduledClass.date), style: Theme.of(context).textTheme.titleSmall),
-            const Divider(),
-            Text(scheduledClass.subject.name, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text('${scheduledClass.startTime} - ${scheduledClass.endTime}'),
-            if(scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
-            if(scheduledClass.location != null) Text('Location: ${scheduledClass.location}'),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FilledButton.icon(
-                  onPressed: () {
-                    final record = AttendanceRecord(subjectId: scheduledClass.subject.id!, timestamp: DateTime.now(), status: AttendanceStatus.missed);
-                    subjectProvider.markAttendance(record).then((_) => plannerProvider.loadInitialSchedule());
-                  },
-                  icon: const Icon(Icons.close),
-                  label: const Text('Missed'),
-                   style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () {
-                    final record = AttendanceRecord(subjectId: scheduledClass.subject.id!, timestamp: DateTime.now(), status: AttendanceStatus.attended);
-                    subjectProvider.markAttendance(record).then((_) => plannerProvider.loadInitialSchedule());
-                  },
-                  icon: const Icon(Icons.check),
-                  label: const Text('Attended'),
-                  style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
-                ),
-              ],
-            )
-          ],
+      child: InkWell(
+        onTap: () {
+          // TODO: Implement details/options dialog
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Details view coming soon!')));
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(DateFormat.yMMMEd().format(scheduledClass.date), style: Theme.of(context).textTheme.titleSmall),
+              const Divider(),
+              Text(scheduledClass.subject.name, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text('${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}'),
+              if (scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
+              if (scheduledClass.location != null) Text('Location: ${scheduledClass.location}'),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _markAttendance(context, AttendanceStatus.missed),
+                    icon: const Icon(Icons.close),
+                    label: const Text('Missed'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: () => _markAttendance(context, AttendanceStatus.attended),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Attended'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+                  ),
+                ],
+              )
+            ],
+          ),
         ),
       ),
     );

@@ -168,18 +168,24 @@ class DatabaseHelper {
     return await db.insert(tableRecords, record.toMap());
   }
 
+  Future<int> updateRecord(AttendanceRecord record) async {
+    Database db = await instance.database;
+    return await db.update(tableRecords, record.toMap(), where: 'id = ?', whereArgs: [record.id]);
+  }
+
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
     Database db = await instance.database;
     final res = await db.query(tableRecords, where: 'subjectId = ?', whereArgs: [subjectId], orderBy: 'timestamp DESC');
     return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
   }
-  
+
   Future<List<AttendanceRecord>> getRecordsForDate(DateTime date) async {
-     Database db = await instance.database;
-     final startOfDay = DateTime(date.year, date.month, date.day).toIso8601String();
-     final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
-     final res = await db.query(tableRecords, where: 'timestamp BETWEEN ? AND ?', whereArgs: [startOfDay, endOfDay], orderBy: 'timestamp ASC');
-     return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
+    Database db = await instance.database;
+    final startOfDay = DateTime(date.year, date.month, date.day).toIso8601String();
+    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
+    final res = await db.query(tableRecords,
+        where: 'timestamp BETWEEN ? AND ?', whereArgs: [startOfDay, endOfDay], orderBy: 'timestamp ASC');
+    return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
   }
 
   Future<int> deleteRecord(int id) async {
@@ -217,9 +223,25 @@ class DatabaseHelper {
     return await db.insert(tableTimetable, entry.toMap());
   }
 
+  Future<int> updateTimetableEntry(TimetableEntry entry) async {
+    Database db = await instance.database;
+    return await db.update(tableTimetable, entry.toMap(), where: 'id = ?', whereArgs: [entry.id]);
+  }
+
+  Future<int> deleteTimetableEntry(int id) async {
+    Database db = await instance.database;
+    return await db.delete(tableTimetable, where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<List<TimetableEntry>> getTimetableEntriesForDay(int dayOfWeek) async {
     Database db = await instance.database;
     final res = await db.query(tableTimetable, where: 'dayOfWeek = ?', whereArgs: [dayOfWeek], orderBy: 'startTime ASC');
+    return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
+  }
+  
+    Future<List<TimetableEntry>> getAllTimetableEntries() async {
+    Database db = await instance.database;
+    final res = await db.query(tableTimetable, orderBy: 'dayOfWeek, startTime ASC');
     return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
   }
 

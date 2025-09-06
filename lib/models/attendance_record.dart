@@ -8,12 +8,12 @@ enum AttendanceStatus { attended, missed }
 class AttendanceRecord {
   int? id;
   int subjectId;
-  final DateTime timestamp;
-  final AttendanceStatus status;
+  DateTime timestamp;
+  AttendanceStatus status;
   String? remark;
   int? teacherId;
   String? modality;
-  final int classCount;
+  int classCount;
 
   AttendanceRecord({
     this.id,
