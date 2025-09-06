@@ -20,16 +20,17 @@ class TestDataService {
   TestDataService(this.subjectProvider, this.teacherProvider, this.plannerProvider);
 
   Future<void> generateAndInsertData() async {
-    final db = DatabaseHelper.instance;
-    await db.clearAllData();
+    // Use providers to clear data, which correctly handles DB and state
+    await subjectProvider.clearAllData();
 
+    final db = DatabaseHelper.instance;
     final random = Random();
 
     final scheduleId = await db.insertSchedule(Schedule(name: 'MBBS Phase 3 Sample'));
 
     final modalities = ['Lecture', 'Practical', 'Seminar', 'Clinical', 'Lab'];
     for (final m in modalities) {
-      await db.insertModalitySuggestion(m);
+      await teacherProvider.addModalitySuggestion(m);
     }
 
     // 1. Generate Departments (MBBS Themed)
@@ -47,11 +48,11 @@ class TestDataService {
     final teachersByDept = <int, List<int>>{};
 
     for (final deptName in departments.keys) {
-      final deptId = await db.insertDepartment(Department(name: deptName));
+      final deptId = await teacherProvider.addDepartment(Department(name: deptName));
       departmentIdMap[deptName] = deptId;
       teachersByDept[deptId] = [];
       for (final teacherName in departments[deptName]!) {
-        final teacherId = await db.insertTeacher(Teacher(name: teacherName, departmentId: deptId));
+        final teacherId = await teacherProvider.addTeacher(Teacher(name: teacherName, departmentId: deptId));
         teachersByDept[deptId]!.add(teacherId);
       }
     }
@@ -76,7 +77,7 @@ class TestDataService {
 
        for (final subjectName in subjectsData[deptName]!) {
           final subject = Subject(name: subjectName, departmentId: deptId, requiredPercentage: 75);
-          final subjectId = await db.insertSubject(subject);
+          final subjectId = await subjectProvider.addSubject(subject);
           subjectIdsByDept[deptId]!.add(subjectId);
 
           int attendedClasses = 0;
@@ -92,7 +93,7 @@ class TestDataService {
               subjectId: subjectId,
               timestamp: timestamp,
               status: status,
-              teacherId: teachersInDept[random.nextInt(teachersInDept.length)], // FIX: Teacher from same dept
+              teacherId: teachersInDept[random.nextInt(teachersInDept.length)],
               modality: modalities[random.nextInt(modalities.length)],
               remark: random.nextDouble() < 0.2 ? 'Discussed important topics' : null,
               classCount: 1,
@@ -112,7 +113,7 @@ class TestDataService {
               requiredPercentage: 75,
               attendedClasses: attendedClasses,
               totalClasses: totalClasses);
-          await db.updateSubject(finalSubject);
+          await subjectProvider.updateSubject(finalSubject);
        }
     }
 

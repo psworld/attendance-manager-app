@@ -1,4 +1,9 @@
+import 'package:attendance_manager_app/db/database_helper.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
+import 'package:attendance_manager_app/repositories/department_repository.dart';
+import 'package:attendance_manager_app/repositories/modality_repository.dart';
+import 'package:attendance_manager_app/repositories/subject_repository.dart';
+import 'package:attendance_manager_app/repositories/teacher_repository.dart';
 import 'package:attendance_manager_app/ui/screens/main_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -24,11 +29,36 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Repositories act as a bridge between data sources (local/cloud) and the app.
+    // Here, we are wiring up the local SQLite implementations.
+    final dbHelper = DatabaseHelper.instance;
+    final departmentRepository = LocalDepartmentRepository(dbHelper);
+    final teacherRepository = LocalTeacherRepository(dbHelper);
+    final subjectRepository = LocalSubjectRepository(dbHelper);
+    final modalityRepository = LocalModalityRepository(dbHelper);
+
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => SubjectProvider()),
-        ChangeNotifierProvider(create: (_) => TeacherProvider()),
-        ChangeNotifierProvider(create: (_) => PlannerProvider()),
+        // Providers are now initialized with abstract repositories, not the db helper directly.
+        ChangeNotifierProvider(
+          create: (_) => SubjectProvider(
+            subjectRepository: subjectRepository,
+            dbHelper: dbHelper, // Still needed for local records
+          )..fetchSubjects(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => TeacherProvider(
+            departmentRepository: departmentRepository,
+            teacherRepository: teacherRepository,
+            modalityRepository: modalityRepository,
+          ),
+        ),
+        ChangeNotifierProvider(
+            create: (_) => PlannerProvider(
+                  dbHelper: dbHelper,
+                  subjectRepository: subjectRepository,
+                  teacherRepository: teacherRepository,
+                )),
       ],
       child: MaterialApp(
         title: 'Attendance Tracker',

@@ -2,12 +2,19 @@ import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/scheduled_class_view.dart';
 import 'package:attendance_manager_app/models/timetable_entry.dart';
+import 'package:attendance_manager_app/repositories/subject_repository.dart';
+import 'package:attendance_manager_app/repositories/teacher_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database_helper.dart';
 
+const String _activeSchedulePrefKey = 'active_schedule_id';
+
 class PlannerProvider extends ChangeNotifier {
-  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final DatabaseHelper _dbHelper;
+  final SubjectRepository _subjectRepository;
+  final TeacherRepository _teacherRepository;
 
   List<ScheduledClassView> _upcomingClasses = [];
   List<TimetableEntry> _timetable = [];
@@ -23,29 +30,54 @@ class PlannerProvider extends ChangeNotifier {
   List<Schedule> get schedules => _schedules;
   int? get activeScheduleId => _activeScheduleId;
 
-  PlannerProvider() {
+  PlannerProvider({
+    required DatabaseHelper dbHelper,
+    required SubjectRepository subjectRepository,
+    required TeacherRepository teacherRepository,
+  })  : _dbHelper = dbHelper,
+        _subjectRepository = subjectRepository,
+        _teacherRepository = teacherRepository {
     _initialize();
   }
 
   Future<void> _initialize() async {
-    await fetchSchedules();
+    final prefsFuture = SharedPreferences.getInstance();
+    final schedulesFuture = _dbHelper.getAllSchedules();
+
+    final prefs = await prefsFuture;
+    _schedules = await schedulesFuture;
+
     if (_schedules.isNotEmpty) {
-      _activeScheduleId = _schedules.first.id;
+      final savedId = prefs.getInt(_activeSchedulePrefKey);
+
+      // Check if the saved ID is valid (exists in the current list of schedules)
+      if (savedId != null && _schedules.any((s) => s.id == savedId)) {
+        _activeScheduleId = savedId;
+      } else {
+        // Fallback to the first schedule if no valid ID is saved
+        _activeScheduleId = _schedules.first.id;
+      }
       await loadInitialSchedule();
+    } else {
+      notifyListeners();
     }
   }
 
   Future<void> setActiveSchedule(int scheduleId) async {
+    if (_activeScheduleId == scheduleId) return;
+
     _activeScheduleId = scheduleId;
+
+    // Save the new ID to persistent storage
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_activeSchedulePrefKey, scheduleId);
+
     await loadInitialSchedule(); // Reload schedule for the new active one
     notifyListeners();
   }
 
   Future<void> fetchSchedules() async {
     _schedules = await _dbHelper.getAllSchedules();
-    if (_activeScheduleId == null && _schedules.isNotEmpty) {
-      _activeScheduleId = _schedules.first.id;
-    }
     notifyListeners();
   }
 
@@ -62,15 +94,23 @@ class PlannerProvider extends ChangeNotifier {
   }
 
   Future<void> deleteSchedule(int id) async {
+    final wasActive = _activeScheduleId == id;
     await _dbHelper.deleteSchedule(id);
     await fetchSchedules();
-    if (_activeScheduleId == id && _schedules.isNotEmpty) {
-      await setActiveSchedule(_schedules.first.id!);
-    } else if (_schedules.isEmpty) {
-      _activeScheduleId = null;
-      _upcomingClasses = [];
-      _timetable = [];
-      notifyListeners();
+
+    if (wasActive) {
+      if (_schedules.isNotEmpty) {
+        // The active schedule was deleted, so set the first as new active
+        await setActiveSchedule(_schedules.first.id!);
+      } else {
+        // The last schedule was deleted
+        _activeScheduleId = null;
+        _upcomingClasses = [];
+        _timetable = [];
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_activeSchedulePrefKey);
+        notifyListeners();
+      }
     }
   }
 
@@ -119,19 +159,17 @@ class PlannerProvider extends ChangeNotifier {
   Future<List<ScheduledClassView>> _getCombinedScheduleForDate(DateTime date) async {
     if (_activeScheduleId == null) return [];
 
-    final db = DatabaseHelper.instance;
-
-    // 1. Get all subjects and teachers for easy lookup
-    final allSubjects = await db.getAllSubjects();
-    final allTeachers = await db.getAllTeachers();
+    // 1. Get all subjects and teachers for easy lookup using repositories
+    final allSubjects = await _subjectRepository.getAllSubjects();
+    final allTeachers = await _teacherRepository.getAllTeachers();
     final subjectMap = {for (var s in allSubjects) s.id: s};
     final teacherMap = {for (var t in allTeachers) t.id: t};
 
     // 2. Get recurring classes for the day of the week
-    final recurringEntries = await db.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
+    final recurringEntries = await _dbHelper.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
 
     // 3. Get exceptions for this specific date
-    final exceptions = await db.getScheduleExceptionsForDateRange(date, date, _activeScheduleId!);
+    final exceptions = await _dbHelper.getScheduleExceptionsForDateRange(date, date, _activeScheduleId!);
     final cancelledIds = exceptions
         .where((e) => e.status == ExceptionStatus.cancelled)
         .map((e) => e.timetableId)

@@ -1,10 +1,15 @@
+import 'package:attendance_manager_app/repositories/department_repository.dart';
+import 'package:attendance_manager_app/repositories/modality_repository.dart';
+import 'package:attendance_manager_app/repositories/teacher_repository.dart';
 import 'package:flutter/material.dart';
-import '../db/database_helper.dart';
 import '../models/department.dart';
 import '../models/teacher.dart';
 
 class TeacherProvider extends ChangeNotifier {
-  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final DepartmentRepository _departmentRepository;
+  final TeacherRepository _teacherRepository;
+  final ModalityRepository _modalityRepository;
+
   List<Department> _departments = [];
   List<Teacher> _teachers = [];
   List<String> _modalitySuggestions = [];
@@ -13,7 +18,13 @@ class TeacherProvider extends ChangeNotifier {
   List<Teacher> get teachers => _teachers;
   List<String> get modalitySuggestions => _modalitySuggestions;
 
-  TeacherProvider() {
+  TeacherProvider({
+    required DepartmentRepository departmentRepository,
+    required TeacherRepository teacherRepository,
+    required ModalityRepository modalityRepository,
+  })  : _departmentRepository = departmentRepository,
+        _teacherRepository = teacherRepository,
+        _modalityRepository = modalityRepository {
     fetchAllData();
   }
 
@@ -24,31 +35,30 @@ class TeacherProvider extends ChangeNotifier {
   }
 
   Future<void> fetchDepartments() async {
-    _departments = await _dbHelper.getAllDepartments();
+    _departments = await _departmentRepository.getAllDepartments();
     notifyListeners();
   }
 
   Future<int> addDepartment(Department department) async {
-    final id = await _dbHelper.insertDepartment(department);
+    final id = await _departmentRepository.addDepartment(department);
     await fetchDepartments();
     return id;
   }
 
   Future<void> updateDepartment(Department department) async {
-    await _dbHelper.updateDepartment(department);
+    await _departmentRepository.updateDepartment(department);
     await fetchAllData(); // Refetch all because teacher department names might change
   }
 
   Future<void> deleteDepartment(int id) async {
-    await _dbHelper.deleteDepartment(id);
+    await _departmentRepository.deleteDepartment(id);
     await fetchAllData(); // Refetch all because teachers and subjects might be gone
   }
 
   Future<void> fetchTeachers() async {
-    final teachersData = await _dbHelper.getAllTeachers();
-    final departmentsData = await _dbHelper.getAllDepartments();
+    final teachersData = await _teacherRepository.getAllTeachers();
+    final departmentsData = await _departmentRepository.getAllDepartments();
 
-    // Create a map for quick lookup
     final departmentMap = {for (var d in departmentsData) d.id: d.name};
 
     _teachers = teachersData.map((teacher) {
@@ -60,8 +70,7 @@ class TeacherProvider extends ChangeNotifier {
   }
 
   Future<List<Teacher>> getTeachersForDepartment(int departmentId) async {
-    final teachersData = await _dbHelper.getTeachersForDepartment(departmentId);
-    // We can get the department name from the existing list of departments
+    final teachersData = await _teacherRepository.getTeachersForDepartment(departmentId);
     final departmentName = getDepartmentName(departmentId) ?? 'Unknown';
 
     return teachersData.map((teacher) {
@@ -70,18 +79,19 @@ class TeacherProvider extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> addTeacher(Teacher teacher) async {
-    await _dbHelper.insertTeacher(teacher);
+  Future<int> addTeacher(Teacher teacher) async {
+    final id = await _teacherRepository.addTeacher(teacher);
     await fetchTeachers();
+    return id;
   }
 
   Future<void> updateTeacher(Teacher teacher) async {
-    await _dbHelper.updateTeacher(teacher);
+    await _teacherRepository.updateTeacher(teacher);
     await fetchTeachers();
   }
 
   Future<void> deleteTeacher(int id) async {
-    await _dbHelper.deleteTeacher(id);
+    await _teacherRepository.deleteTeacher(id);
     await fetchTeachers();
   }
 
@@ -102,25 +112,17 @@ class TeacherProvider extends ChangeNotifier {
   }
 
   Future<void> fetchModalitySuggestions() async {
-    _modalitySuggestions = await _dbHelper.getAllModalitySuggestions();
+    _modalitySuggestions = await _modalityRepository.getAllModalitySuggestions();
     notifyListeners();
   }
 
   Future<void> addModalitySuggestion(String name) async {
-    await _dbHelper.insertModalitySuggestion(name);
+    await _modalityRepository.addModalitySuggestion(name);
     await fetchModalitySuggestions();
   }
 
   Future<void> deleteModalitySuggestion(String name) async {
-    await _dbHelper.deleteModalitySuggestion(name);
+    await _modalityRepository.deleteModalitySuggestion(name);
     await fetchModalitySuggestions();
-  }
-
-  Future<void> clearAllData() async {
-    await _dbHelper.clearAllData();
-    _departments = [];
-    _teachers = [];
-    _modalitySuggestions = [];
-    notifyListeners();
   }
 }

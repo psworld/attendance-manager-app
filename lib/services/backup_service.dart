@@ -21,26 +21,26 @@ class BackupService {
 
   BackupService(this.subjectProvider, this.teacherProvider);
 
- Future<void> backupData(BuildContext context) async {
+  Future<void> backupData(BuildContext context) async {
     try {
       bool permissionGranted = false;
       if (Platform.isAndroid) {
         final deviceInfo = await DeviceInfoPlugin().androidInfo;
-        // On Android 13+ (SDK 33), no specific permission is needed for Downloads folder.
-        // On Android 10-12 (SDK 29-32), storage permission is needed.
         if (deviceInfo.version.sdkInt >= 33) {
-          permissionGranted = true; 
+          permissionGranted = true;
         } else {
           permissionGranted = await Permission.storage.request().isGranted;
         }
-      } else { // For iOS or other platforms, assume storage permission is needed.
-         permissionGranted = await Permission.storage.request().isGranted;
+      } else {
+        permissionGranted = await Permission.storage.request().isGranted;
       }
 
       if (!permissionGranted) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Storage permission is required to create a backup.')),
+            const SnackBar(
+                content:
+                    Text('Storage permission is required to create a backup.')),
           );
         }
         return;
@@ -72,7 +72,8 @@ class BackupService {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Backup saved to Downloads folder as $fileName')),
+          SnackBar(
+              content: Text('Backup saved to Downloads folder as $fileName')),
         );
       }
     } catch (e) {
@@ -92,7 +93,9 @@ class BackupService {
       );
 
       if (result == null || result.files.single.path == null) {
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Restore cancelled.')));
+        if (context.mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Restore cancelled.')));
         return;
       }
 
@@ -101,51 +104,58 @@ class BackupService {
       final data = jsonDecode(jsonString);
 
       // Clear all existing data
-      await subjectProvider.clearAllData(); // This also clears teachers/depts via db helper
-      await teacherProvider.fetchAllData(); // Resync provider state
-      
-      final db = DatabaseHelper.instance;
+      await subjectProvider.clearAllData(); // This also clears DB
 
       // Restore departments and map old IDs to new IDs
       final Map<int, int> deptIdMap = {};
-      final List<Department> departments = (data['departments'] as List).map((d) => Department.fromJson(d)).toList();
+      final List<Department> departments = (data['departments'] as List)
+          .map((d) => Department.fromJson(d))
+          .toList();
       for (var dept in departments) {
         final oldId = dept.id!;
         dept.id = null;
-        final newId = await db.insertDepartment(dept);
+        final newId = await teacherProvider.addDepartment(dept);
         deptIdMap[oldId] = newId;
       }
 
       // Restore teachers and map old IDs to new IDs
       final Map<int, int> teacherIdMap = {};
-      final List<Teacher> teachers = (data['teachers'] as List).map((t) => Teacher.fromJson(t)).toList();
+      final List<Teacher> teachers = (data['teachers'] as List)
+          .map((t) => Teacher.fromJson(t))
+          .toList();
       for (var teacher in teachers) {
         final oldId = teacher.id!;
         teacher.id = null;
         teacher.departmentId = deptIdMap[teacher.departmentId]!;
-        final newId = await db.insertTeacher(teacher);
+        // Use the provider to insert data, ensuring state consistency
+        final newId = await teacherProvider.addTeacher(teacher);
         teacherIdMap[oldId] = newId;
       }
-      
+
       // Restore subjects and map old IDs to new IDs
       final Map<int, int> subjectIdMap = {};
-      final List<Subject> subjects = (data['subjects'] as List).map((s) => Subject.fromJson(s)).toList();
+      final List<Subject> subjects = (data['subjects'] as List)
+          .map((s) => Subject.fromJson(s))
+          .toList();
       for (var subject in subjects) {
         final oldId = subject.id!;
         subject.id = null;
-        final newId = await db.insertSubject(subject);
+        final newId = await subjectProvider.addSubject(subject);
         subjectIdMap[oldId] = newId;
       }
 
       // Restore records with updated foreign keys
-      final List<AttendanceRecord> records = (data['records'] as List).map((r) => AttendanceRecord.fromMap(r)).toList();
+      final localDb = DatabaseHelper.instance;
+      final List<AttendanceRecord> records = (data['records'] as List)
+          .map((r) => AttendanceRecord.fromMap(r))
+          .toList();
       for (var record in records) {
         record.id = null;
         record.subjectId = subjectIdMap[record.subjectId]!;
         if (record.teacherId != null) {
           record.teacherId = teacherIdMap[record.teacherId];
         }
-        await db.insertRecord(record);
+        await localDb.insertRecord(record);
       }
 
       // Refresh providers with new data
@@ -153,11 +163,13 @@ class BackupService {
       await teacherProvider.fetchAllData();
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Data restored successfully.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Data restored successfully.')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restore failed: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Restore failed: $e')));
       }
     }
   }
