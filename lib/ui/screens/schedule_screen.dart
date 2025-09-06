@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
@@ -11,11 +12,27 @@ class ScheduleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final planner = context.watch<PlannerProvider>();
+    final schedules = planner.schedules;
+    final activeScheduleId = planner.activeScheduleId;
+
     return DefaultTabController(
       length: 7,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('My Schedule'),
+          title: schedules.isEmpty
+              ? const Text('My Schedule')
+              : DropdownButton<int>(
+                  value: activeScheduleId,
+                  onChanged: (id) {
+                    if (id != null) {
+                      planner.setActiveSchedule(id);
+                    }
+                  },
+                  items: schedules
+                      .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
+                      .toList(),
+                ),
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
@@ -32,15 +49,17 @@ class ScheduleScreen extends StatelessWidget {
         body: TabBarView(
           children: List.generate(7, (index) => _DayScheduleView(dayOfWeek: index + 1)),
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => const AddEditScheduleDialog());
-          },
-          child: const Icon(Icons.add),
-        ),
+        floatingActionButton: activeScheduleId == null
+            ? null
+            : FloatingActionButton(
+                onPressed: () {
+                  showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (_) => AddEditScheduleDialog(scheduleId: activeScheduleId));
+                },
+                child: const Icon(Icons.add),
+              ),
       ),
     );
   }
@@ -55,6 +74,10 @@ class _DayScheduleView extends StatelessWidget {
     final planner = context.watch<PlannerProvider>();
     final subjects = context.watch<SubjectProvider>().subjects;
     final subjectsMap = {for (var s in subjects) s.id: s};
+
+    if (planner.activeScheduleId == null) {
+      return const Center(child: Text('Please add a schedule in the management dashboard.'));
+    }
 
     final entries = planner.timetable.where((e) => e.dayOfWeek == dayOfWeek).toList();
 
@@ -78,7 +101,7 @@ class _DayScheduleView extends StatelessWidget {
              showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
-                builder: (_) => AddEditScheduleDialog(timetableEntry: entry));
+                builder: (_) => AddEditScheduleDialog(timetableEntry: entry, scheduleId: planner.activeScheduleId));
           },
         );
       },

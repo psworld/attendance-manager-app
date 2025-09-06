@@ -6,6 +6,7 @@ class TimetableEntry {
   final String endTime; // "HH:mm"
   final int? teacherId;
   final String? modality;
+  final int scheduleId;
 
   TimetableEntry({
     this.id,
@@ -13,6 +14,7 @@ class TimetableEntry {
     required this.dayOfWeek,
     required this.startTime,
     required this.endTime,
+    required this.scheduleId,
     this.teacherId,
     this.modality,
   });
@@ -26,6 +28,7 @@ class TimetableEntry {
       'endTime': endTime,
       'teacherId': teacherId,
       'modality': modality,
+      'scheduleId': scheduleId,
     };
   }
 
@@ -38,6 +41,7 @@ class TimetableEntry {
       endTime: map['endTime'],
       teacherId: map['teacherId'],
       modality: map['modality'],
+      scheduleId: map['scheduleId'] ?? 1, // Default to 1 for old data
     );
   }
 }

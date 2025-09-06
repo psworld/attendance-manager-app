@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:attendance_manager_app/db/database_helper.dart';
 import 'package:attendance_manager_app/models/attendance_record.dart';
 import 'package:attendance_manager_app/models/department.dart';
+import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
@@ -24,7 +25,12 @@ class TestDataService {
 
     final random = Random();
 
+    final scheduleId = await db.insertSchedule(Schedule(name: 'MBBS Phase 3 Sample'));
+
     final modalities = ['Lecture', 'Practical', 'Seminar', 'Clinical', 'Lab'];
+    for (final m in modalities) {
+      await db.insertModalitySuggestion(m);
+    }
 
     // 1. Generate Departments (MBBS Themed)
     final departments = {
@@ -126,7 +132,8 @@ class TestDataService {
                 startTime: '${hour.toString().padLeft(2, '0')}:00',
                 endTime: '${(hour + 1).toString().padLeft(2, '0')}:00',
                 modality: modalities[random.nextInt(modalities.length)],
-                teacherId: teachersInDept[random.nextInt(teachersInDept.length)]); // FIX: Teacher from same dept
+                teacherId: teachersInDept[random.nextInt(teachersInDept.length)],
+                scheduleId: scheduleId);
             await db.insertTimetableEntry(entry);
             subjectCounter++;
         }
@@ -137,13 +144,14 @@ class TestDataService {
     final allTeacherIds = teachersByDept.values.expand((x) => x).toList();
 
     final tomorrow = DateTime.now().add(const Duration(days: 1));
-    final recurringClassesForTomorrow = await db.getTimetableEntriesForDay(tomorrow.weekday);
+    final recurringClassesForTomorrow = await db.getTimetableEntriesForDay(tomorrow.weekday, scheduleId);
     if (recurringClassesForTomorrow.isNotEmpty) {
       final classToCancel = recurringClassesForTomorrow.first;
       final cancelException = ScheduleException(
         date: tomorrow,
         status: ExceptionStatus.cancelled,
         timetableId: classToCancel.id,
+        scheduleId: scheduleId,
       );
       await db.insertScheduleException(cancelException);
     }
@@ -156,7 +164,8 @@ class TestDataService {
         startTime: '14:00',
         endTime: '16:00',
         modality: 'Special Lecture',
-        teacherId: allTeacherIds.last);
+        teacherId: allTeacherIds.last,
+        scheduleId: scheduleId);
     await db.insertScheduleException(oneOffClass);
 
     // 5. Refresh all providers to update the UI

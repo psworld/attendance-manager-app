@@ -21,8 +21,6 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
   late AttendanceRecord _editedRecord;
   int? _selectedDepartmentId;
 
-  final List<String> _modalities = ['Lecture', 'Seminar', 'SGD', 'SDL', 'Practical', 'Other', 'Scheduled'];
-
   @override
   void initState() {
     super.initState();
@@ -83,6 +81,8 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
   Widget build(BuildContext context) {
     final subjectProvider = context.watch<SubjectProvider>();
     final teacherProvider = context.watch<TeacherProvider>();
+    final modalitySuggestions = teacherProvider.modalitySuggestions;
+
     Subject? subject;
     try {
       subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
@@ -153,7 +153,7 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
               DropdownButtonFormField<String?>(
                 value: _editedRecord.modality,
                 decoration: const InputDecoration(labelText: 'Modality', border: OutlineInputBorder()),
-                items: _modalities.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                items: modalitySuggestions.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
                 onChanged: (value) => setState(() => _editedRecord.modality = value),
               ),
               const SizedBox(height: 16),

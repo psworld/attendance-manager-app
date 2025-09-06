@@ -25,8 +25,6 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
   String? _selectedModality;
   int _classCount = 1;
 
-  final List<String> _modalities = ['Lecture', 'Seminar', 'SGD', 'SDL', 'Practical', 'Other'];
-
   void _submit() {
     final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
 
@@ -129,7 +127,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                 labelText: 'Select class type',
                 border: OutlineInputBorder(),
               ),
-              items: _modalities
+              items: teacherProvider.modalitySuggestions
                   .map((modality) => DropdownMenuItem(
                         value: modality,
                         child: Text(modality),

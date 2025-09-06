@@ -13,10 +13,10 @@ import 'package:provider/provider.dart';
 enum ScheduleType { recurring, oneOff }
 
 class AddEditScheduleDialog extends StatefulWidget {
-  // Pass an entry to edit it
   final TimetableEntry? timetableEntry;
+  final int? scheduleId; // Required to know which schedule to add to
 
-  const AddEditScheduleDialog({super.key, this.timetableEntry});
+  const AddEditScheduleDialog({super.key, this.timetableEntry, this.scheduleId});
 
   @override
   State<AddEditScheduleDialog> createState() => _AddEditScheduleDialogState();
@@ -35,8 +35,6 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
   TimeOfDay _endTime = const TimeOfDay(hour: 10, minute: 0);
   int? _selectedTeacherId;
   String? _selectedModality;
-
-  final List<String> _modalities = ['Lecture', 'Seminar', 'SGD', 'SDL', 'Practical', 'Other'];
 
   @override
   void initState() {
@@ -104,6 +102,14 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
   }
 
   void _submit() {
+    if (widget.scheduleId == null && widget.timetableEntry == null) {
+      // This should not happen if the UI is correct
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Error: No active schedule selected.')),
+      );
+      return;
+    }
+
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
       final planner = context.read<PlannerProvider>();
@@ -121,6 +127,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
           endTime: endTimeStr,
           teacherId: _selectedTeacherId,
           modality: _selectedModality,
+          scheduleId: widget.timetableEntry?.scheduleId ?? widget.scheduleId!,
         );
         if (entry.id == null) {
           planner.addTimetableEntry(entry);
@@ -136,6 +143,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
           endTime: endTimeStr,
           teacherId: _selectedTeacherId,
           modality: _selectedModality,
+          scheduleId: widget.scheduleId!,
         );
         planner.addScheduleException(exception);
       }
@@ -148,6 +156,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
     final subjects = context.watch<SubjectProvider>().subjects;
     final teachers = context.watch<TeacherProvider>().teachers;
     final departments = context.watch<TeacherProvider>().departments;
+    final modalitySuggestions = context.watch<TeacherProvider>().modalitySuggestions;
     final isEditing = widget.timetableEntry != null;
 
     final filteredSubjects = _selectedDepartmentId == null
@@ -269,7 +278,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
               DropdownButtonFormField<String?>(
                 value: _selectedModality,
                 decoration: const InputDecoration(labelText: 'Modality (Optional)', border: OutlineInputBorder()),
-                items: _modalities.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                items: modalitySuggestions.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
                 onChanged: (value) => setState(() => _selectedModality = value),
               ),
               const SizedBox(height: 24),

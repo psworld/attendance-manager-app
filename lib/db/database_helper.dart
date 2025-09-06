@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/timetable_entry.dart';
 import 'package:flutter/foundation.dart';
@@ -10,7 +11,7 @@ import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 6; // Incremented version
+  static const _databaseVersion = 8; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
@@ -18,6 +19,8 @@ class DatabaseHelper {
   static const tableTeachers = 'teachers';
   static const tableTimetable = 'timetable';
   static const tableScheduleExceptions = 'schedule_exceptions';
+  static const tableSchedules = 'schedules';
+  static const tableModalitySuggestions = 'modality_suggestions';
 
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
@@ -40,7 +43,7 @@ class DatabaseHelper {
   }
 
   Future _onCreate(Database db, int version) async {
-     await db.execute('''
+    await db.execute('''
           CREATE TABLE $tableDepartments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE
@@ -81,9 +84,19 @@ class DatabaseHelper {
           )
           ''');
     await _createPlannerTables(db);
+    await db.execute('''
+          CREATE TABLE $tableModalitySuggestions (name TEXT PRIMARY KEY)
+          ''');
   }
 
   Future<void> _createPlannerTables(Database db) async {
+    await db.execute('''
+          CREATE TABLE $tableSchedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+          ''');
+
     await db.execute('''
           CREATE TABLE $tableTimetable (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -93,8 +106,10 @@ class DatabaseHelper {
             endTime TEXT NOT NULL,
             teacherId INTEGER,
             modality TEXT,
+            scheduleId INTEGER NOT NULL,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
-            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
+            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL,
+            FOREIGN KEY (scheduleId) REFERENCES $tableSchedules (id) ON DELETE CASCADE
           )
           ''');
     await db.execute('''
@@ -108,9 +123,11 @@ class DatabaseHelper {
             endTime TEXT,
             teacherId INTEGER,
             modality TEXT,
+            scheduleId INTEGER NOT NULL,
             FOREIGN KEY (timetableId) REFERENCES $tableTimetable (id) ON DELETE CASCADE,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
-            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
+            FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL,
+            FOREIGN KEY (scheduleId) REFERENCES $tableSchedules (id) ON DELETE CASCADE
           )
           ''');
   }
@@ -120,7 +137,7 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN remark TEXT;');
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN teacherId INTEGER;');
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN modality TEXT;');
-       await db.execute('''
+      await db.execute('''
           CREATE TABLE $tableDepartments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE
@@ -140,17 +157,43 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN classCount INTEGER NOT NULL DEFAULT 1;');
     }
     if (oldVersion < 4) {
+      await db.execute('DROP TABLE IF EXISTS $tableTimetable');
+      await db.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
       await _createPlannerTables(db);
+      await db.insert(tableSchedules, {'name': 'Default Schedule'});
     }
     if (oldVersion < 5) {
-        await db.execute('ALTER TABLE $tableSubjects ADD COLUMN departmentId INTEGER REFERENCES $tableDepartments(id)');
-        await db.execute('DROP TABLE IF EXISTS $tableTimetable');
-        await db.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
-        await _createPlannerTables(db);
+      await db.execute('ALTER TABLE $tableSubjects ADD COLUMN departmentId INTEGER REFERENCES $tableDepartments(id)');
+      await db.execute('DROP TABLE IF EXISTS $tableTimetable');
+      await db.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
+      await db.execute('DROP TABLE IF EXISTS $tableSchedules');
+      await _createPlannerTables(db);
+      await db.insert(tableSchedules, {'name': 'Default Schedule'});
     }
     if (oldVersion < 6) {
-        await db.execute('ALTER TABLE $tableTimetable ADD COLUMN modality TEXT');
-        await db.execute('ALTER TABLE $tableScheduleExceptions ADD COLUMN modality TEXT');
+      await db.execute('ALTER TABLE $tableTimetable ADD COLUMN modality TEXT');
+      await db.execute('ALTER TABLE $tableScheduleExceptions ADD COLUMN modality TEXT');
+    }
+    if (oldVersion < 7) {
+      await db.execute('''
+          CREATE TABLE $tableModalitySuggestions (name TEXT PRIMARY KEY)
+          ''');
+    }
+    if (oldVersion < 8) {
+      try {
+        await db.execute('ALTER TABLE $tableTimetable ADD COLUMN scheduleId INTEGER REFERENCES $tableSchedules(id) ON DELETE CASCADE');
+        await db.update(tableTimetable, {'scheduleId': 1}, where: 'scheduleId IS NULL');
+
+        await db.execute('ALTER TABLE $tableScheduleExceptions ADD COLUMN scheduleId INTEGER REFERENCES $tableSchedules(id) ON DELETE CASCADE');
+        await db.update(tableScheduleExceptions, {'scheduleId': 1}, where: 'scheduleId IS NULL');
+      } catch (e) {
+        // Fallback for older sqlite versions: recreate tables
+        await db.execute('DROP TABLE IF EXISTS $tableTimetable');
+        await db.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
+        await db.execute('DROP TABLE IF EXISTS $tableSchedules');
+        await _createPlannerTables(db);
+        await db.insert(tableSchedules, {'name': 'Default Schedule'});
+      }
     }
   }
 
@@ -169,6 +212,11 @@ class DatabaseHelper {
   Future<int> updateSubject(Subject subject) async {
     Database db = await instance.database;
     return await db.update(tableSubjects, subject.toMap(), where: 'id = ?', whereArgs: [subject.id]);
+  }
+
+  Future<int> deleteSubject(int id) async {
+    Database db = await instance.database;
+    return await db.delete(tableSubjects, where: 'id = ?', whereArgs: [id]);
   }
 
   // Record CRUD
@@ -262,15 +310,15 @@ class DatabaseHelper {
     return await db.delete(tableTimetable, where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<List<TimetableEntry>> getTimetableEntriesForDay(int dayOfWeek) async {
+  Future<List<TimetableEntry>> getTimetableEntriesForDay(int dayOfWeek, int scheduleId) async {
     Database db = await instance.database;
-    final res = await db.query(tableTimetable, where: 'dayOfWeek = ?', whereArgs: [dayOfWeek], orderBy: 'startTime ASC');
+    final res = await db.query(tableTimetable, where: 'dayOfWeek = ? AND scheduleId = ?', whereArgs: [dayOfWeek, scheduleId], orderBy: 'startTime ASC');
     return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
   }
 
-  Future<List<TimetableEntry>> getAllTimetableEntries() async {
+  Future<List<TimetableEntry>> getAllTimetableEntries(int scheduleId) async {
     Database db = await instance.database;
-    final res = await db.query(tableTimetable, orderBy: 'dayOfWeek, startTime ASC');
+    final res = await db.query(tableTimetable, where: 'scheduleId = ?', whereArgs: [scheduleId], orderBy: 'dayOfWeek, startTime ASC');
     return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
   }
 
@@ -285,24 +333,71 @@ class DatabaseHelper {
     return await db.delete(tableScheduleExceptions, where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<List<ScheduleException>> getScheduleExceptionsForDateRange(DateTime start, DateTime end) async {
+  Future<List<ScheduleException>> getScheduleExceptionsForDateRange(DateTime start, DateTime end, int scheduleId) async {
     Database db = await instance.database;
-    final res = await db.query(tableScheduleExceptions, where: 'date BETWEEN ? AND ?', whereArgs: [
+    final res = await db.query(tableScheduleExceptions, where: 'date BETWEEN ? AND ? AND scheduleId = ?', whereArgs: [
       start.toIso8601String().substring(0, 10),
-      end.toIso8601String().substring(0, 10)
+      end.toIso8601String().substring(0, 10),
+      scheduleId
     ]);
     return res.isNotEmpty ? res.map((e) => ScheduleException.fromMap(e)).toList() : [];
+  }
+
+  // Schedule CRUD
+  Future<int> insertSchedule(Schedule schedule) async {
+    Database db = await instance.database;
+    return await db.insert(tableSchedules, schedule.toMap());
+  }
+
+  Future<List<Schedule>> getAllSchedules() async {
+    Database db = await instance.database;
+    final res = await db.query(tableSchedules, orderBy: 'name ASC');
+    return res.isNotEmpty ? res.map((s) => Schedule.fromMap(s)).toList() : [];
+  }
+
+  Future<int> updateSchedule(Schedule schedule) async {
+    Database db = await instance.database;
+    return await db.update(tableSchedules, schedule.toMap(), where: 'id = ?', whereArgs: [schedule.id]);
+  }
+
+  Future<int> deleteSchedule(int id) async {
+    Database db = await instance.database;
+    return await db.delete(tableSchedules, where: 'id = ?', whereArgs: [id]);
+  }
+
+  // Modality Suggestions CRUD
+  Future<int> insertModalitySuggestion(String name) async {
+    Database db = await instance.database;
+    return await db.insert(tableModalitySuggestions, {'name': name}, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<List<String>> getAllModalitySuggestions() async {
+    Database db = await instance.database;
+    final res = await db.query(tableModalitySuggestions, orderBy: 'name ASC');
+    return res.isNotEmpty ? res.map((m) => m['name'] as String).toList() : [];
+  }
+
+  Future<int> deleteModalitySuggestion(String name) async {
+    Database db = await instance.database;
+    return await db.delete(tableModalitySuggestions, where: 'name = ?', whereArgs: [name]);
   }
 
   // Backup/Restore helpers
   Future<void> clearAllData() async {
     Database db = await instance.database;
-    await db.delete(tableRecords);
-    await db.delete(tableSubjects);
-    await db.delete(tableTeachers);
-    await db.delete(tableDepartments);
-    await db.delete(tableTimetable);
-    await db.delete(tableScheduleExceptions);
+    final batch = db.batch();
+    batch.execute('DROP TABLE IF EXISTS $tableRecords');
+    batch.execute('DROP TABLE IF EXISTS $tableSubjects');
+    batch.execute('DROP TABLE IF EXISTS $tableTeachers');
+    batch.execute('DROP TABLE IF EXISTS $tableDepartments');
+    batch.execute('DROP TABLE IF EXISTS $tableTimetable');
+    batch.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
+    batch.execute('DROP TABLE IF EXISTS $tableSchedules');
+    batch.execute('DROP TABLE IF EXISTS $tableModalitySuggestions');
+    await batch.commit(noResult: true);
+
+    // Recreate all tables to ensure a clean slate with the latest schema
+    await _onCreate(db, _databaseVersion);
   }
 
   Future<List<Map<String, dynamic>>> getAllRecordsAsMaps() async {

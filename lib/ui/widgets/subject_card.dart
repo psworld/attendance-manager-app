@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/attendance_record.dart';
 import '../../models/subject.dart';
+import '../../providers/subject_provider.dart';
 import '../screens/mark_attendance_screen.dart';
 import '../screens/record_browser_screen.dart';
 import 'add_edit_subject_dialog.dart';
@@ -21,11 +23,81 @@ class SubjectCard extends StatelessWidget {
     }
   }
 
-  void _navigateToMarkAttendance(BuildContext context, AttendanceStatus status) {
+  void _navigateToMarkAttendance(
+    BuildContext context,
+    AttendanceStatus status,
+  ) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MarkAttendanceScreen(subject: subject, status: status),
       ),
+    );
+  }
+
+  void _showEditDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AddEditSubjectDialog(subject: subject),
+    );
+  }
+
+  void _confirmDelete(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Subject?'),
+        content: Text(
+          'Are you sure you want to delete "${subject.name}"? This will also delete all associated records and schedule entries. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await context.read<SubjectProvider>().deleteSubject(subject.id!);
+      if (navigator.canPop()) {
+        navigator.pop(); // Close the modal sheet
+      }
+    }
+  }
+
+  void _showActions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) {
+        return Wrap(
+          children: <Widget>[
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit Subject'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showEditDialog(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text(
+                'Delete Subject',
+                style: TextStyle(color: Colors.red),
+              ),
+              onTap: () => _confirmDelete(context),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -38,14 +110,16 @@ class SubjectCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
       elevation: 2,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => AddEditSubjectDialog(subject: subject),
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RecordBrowserScreen(subject: subject),
+            ),
           );
         },
+        onLongPress: () => _showActions(context),
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
@@ -63,9 +137,9 @@ class SubjectCard extends StatelessWidget {
                   Text(
                     '${percentage.toStringAsFixed(1)}%',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: statusColor,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: statusColor,
+                    ),
                   ),
                 ],
               ),
@@ -86,37 +160,38 @@ class SubjectCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => RecordBrowserScreen(subject: subject),
-                        ),
-                      );
-                    },
-                    icon: const Icon(CupertinoIcons.list_bullet, size: 16),
-                    label: const Text('History'),
-                  ),
+                  //  TextButton.icon(
+                  //   onPressed: () => _showActions(context),
+                  //   icon: const Icon(Icons.more_vert),
+                  //   label: const Text('Actions'),
+                  // ),
                   const Spacer(),
-                  IconButton.filled(
-                    onPressed: () => _navigateToMarkAttendance(context, AttendanceStatus.missed),
+                  FilledButton.icon(
+                    onPressed: () => _navigateToMarkAttendance(
+                      context,
+                      AttendanceStatus.missed,
+                    ),
                     icon: const Icon(Icons.close),
-                    tooltip: 'Mark as Missed/Bunked',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.errorContainer,
-                      foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+                    label: const Text('Missed'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.errorContainer,
+                      foregroundColor: Theme.of(
+                        context,
+                      ).colorScheme.onErrorContainer,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: () => _navigateToMarkAttendance(context, AttendanceStatus.attended),
-                    icon: const Icon(Icons.add),
-                    tooltip: 'Mark as Attended',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.green.shade100,
-                      foregroundColor: Colors.green.shade900,
+                  FilledButton.icon(
+                    onPressed: () => _navigateToMarkAttendance(
+                      context,
+                      AttendanceStatus.attended,
                     ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Attended'),
                   ),
                 ],
               ),

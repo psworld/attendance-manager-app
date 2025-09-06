@@ -7,9 +7,11 @@ class TeacherProvider extends ChangeNotifier {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   List<Department> _departments = [];
   List<Teacher> _teachers = [];
+  List<String> _modalitySuggestions = [];
 
   List<Department> get departments => _departments;
   List<Teacher> get teachers => _teachers;
+  List<String> get modalitySuggestions => _modalitySuggestions;
 
   TeacherProvider() {
     fetchAllData();
@@ -18,6 +20,7 @@ class TeacherProvider extends ChangeNotifier {
   Future<void> fetchAllData() async {
     await fetchDepartments();
     await fetchTeachers();
+    await fetchModalitySuggestions();
   }
 
   Future<void> fetchDepartments() async {
@@ -87,10 +90,26 @@ class TeacherProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> fetchModalitySuggestions() async {
+    _modalitySuggestions = await _dbHelper.getAllModalitySuggestions();
+    notifyListeners();
+  }
+
+  Future<void> addModalitySuggestion(String name) async {
+    await _dbHelper.insertModalitySuggestion(name);
+    await fetchModalitySuggestions();
+  }
+
+  Future<void> deleteModalitySuggestion(String name) async {
+    await _dbHelper.deleteModalitySuggestion(name);
+    await fetchModalitySuggestions();
+  }
+
   Future<void> clearAllData() async {
     await _dbHelper.clearAllData();
     _departments = [];
     _teachers = [];
+    _modalitySuggestions = [];
     notifyListeners();
   }
 }

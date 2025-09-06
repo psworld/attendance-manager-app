@@ -34,6 +34,11 @@ class SubjectProvider extends ChangeNotifier {
     await fetchSubjects();
   }
 
+  Future<void> deleteSubject(int subjectId) async {
+    await _dbHelper.deleteSubject(subjectId);
+    await fetchSubjects();
+  }
+
   Future<void> markAttendance(AttendanceRecord record) async {
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
 
