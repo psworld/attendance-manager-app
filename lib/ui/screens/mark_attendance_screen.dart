@@ -5,7 +5,7 @@ import '../../models/subject.dart';
 import '../../models/teacher.dart';
 import '../../providers/subject_provider.dart';
 import '../../providers/teacher_provider.dart';
-import '../widgets/add_teacher_dialog.dart';
+import '../widgets/add_edit_teacher_dialog.dart';
 
 class MarkAttendanceScreen extends StatefulWidget {
   final Subject subject;
@@ -104,7 +104,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                   onPressed: () {
                     showDialog(
                       context: context,
-                      builder: (_) => const AddTeacherDialog(),
+                      builder: (_) => const AddEditTeacherDialog(),
                     );
                   },
                 ),
@@ -124,7 +124,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
             Text('Modality', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              initialValue: _selectedModality,
+              value: _selectedModality,
               decoration: const InputDecoration(
                 labelText: 'Select class type',
                 border: OutlineInputBorder(),
@@ -174,6 +174,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                 border: OutlineInputBorder(),
               ),
               maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 48),
           ],

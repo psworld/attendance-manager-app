@@ -10,7 +10,7 @@ import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 5; // Incremented version
+  static const _databaseVersion = 6; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
@@ -92,6 +92,7 @@ class DatabaseHelper {
             startTime TEXT NOT NULL,
             endTime TEXT NOT NULL,
             teacherId INTEGER,
+            modality TEXT,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
             FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
           )
@@ -106,6 +107,7 @@ class DatabaseHelper {
             startTime TEXT,
             endTime TEXT,
             teacherId INTEGER,
+            modality TEXT,
             FOREIGN KEY (timetableId) REFERENCES $tableTimetable (id) ON DELETE CASCADE,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
             FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
@@ -115,8 +117,6 @@ class DatabaseHelper {
 
   Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      // This migration path is for very old versions, assuming tables were different.
-      // It's kept for historical consistency but may not be strictly needed for new installs.
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN remark TEXT;');
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN teacherId INTEGER;');
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN modality TEXT;');
@@ -147,6 +147,10 @@ class DatabaseHelper {
         await db.execute('DROP TABLE IF EXISTS $tableTimetable');
         await db.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
         await _createPlannerTables(db);
+    }
+    if (oldVersion < 6) {
+        await db.execute('ALTER TABLE $tableTimetable ADD COLUMN modality TEXT');
+        await db.execute('ALTER TABLE $tableScheduleExceptions ADD COLUMN modality TEXT');
     }
   }
 
@@ -210,6 +214,16 @@ class DatabaseHelper {
     return res.isNotEmpty ? res.map((c) => Department.fromMap(c)).toList() : [];
   }
 
+  Future<int> updateDepartment(Department department) async {
+    Database db = await instance.database;
+    return await db.update(tableDepartments, department.toMap(), where: 'id = ?', whereArgs: [department.id]);
+  }
+
+  Future<int> deleteDepartment(int id) async {
+    Database db = await instance.database;
+    return await db.delete(tableDepartments, where: 'id = ?', whereArgs: [id]);
+  }
+
   // Teacher CRUD
   Future<int> insertTeacher(Teacher teacher) async {
     Database db = await instance.database;
@@ -220,6 +234,16 @@ class DatabaseHelper {
     Database db = await instance.database;
     final res = await db.query(tableTeachers, orderBy: 'name ASC');
     return res.isNotEmpty ? res.map((c) => Teacher.fromMap(c)).toList() : [];
+  }
+
+  Future<int> updateTeacher(Teacher teacher) async {
+    Database db = await instance.database;
+    return await db.update(tableTeachers, teacher.toMap(), where: 'id = ?', whereArgs: [teacher.id]);
+  }
+
+  Future<int> deleteTeacher(int id) async {
+    Database db = await instance.database;
+    return await db.delete(tableTeachers, where: 'id = ?', whereArgs: [id]);
   }
 
   // Timetable CRUD
@@ -254,6 +278,11 @@ class DatabaseHelper {
   Future<int> insertScheduleException(ScheduleException exception) async {
     Database db = await instance.database;
     return await db.insert(tableScheduleExceptions, exception.toMap());
+  }
+
+  Future<int> deleteScheduleException(int id) async {
+    Database db = await instance.database;
+    return await db.delete(tableScheduleExceptions, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<List<ScheduleException>> getScheduleExceptionsForDateRange(DateTime start, DateTime end) async {

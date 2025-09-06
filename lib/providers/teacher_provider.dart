@@ -31,6 +31,16 @@ class TeacherProvider extends ChangeNotifier {
     return id;
   }
 
+  Future<void> updateDepartment(Department department) async {
+    await _dbHelper.updateDepartment(department);
+    await fetchAllData(); // Refetch all because teacher department names might change
+  }
+
+  Future<void> deleteDepartment(int id) async {
+    await _dbHelper.deleteDepartment(id);
+    await fetchAllData(); // Refetch all because teachers and subjects might be gone
+  }
+
   Future<void> fetchTeachers() async {
     final teachersData = await _dbHelper.getAllTeachers();
     final departmentsData = await _dbHelper.getAllDepartments();
@@ -48,6 +58,16 @@ class TeacherProvider extends ChangeNotifier {
 
   Future<void> addTeacher(Teacher teacher) async {
     await _dbHelper.insertTeacher(teacher);
+    await fetchTeachers();
+  }
+
+  Future<void> updateTeacher(Teacher teacher) async {
+    await _dbHelper.updateTeacher(teacher);
+    await fetchTeachers();
+  }
+
+  Future<void> deleteTeacher(int id) async {
+    await _dbHelper.deleteTeacher(id);
     await fetchTeachers();
   }
 

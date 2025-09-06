@@ -49,21 +49,25 @@ class SubjectProvider extends ChangeNotifier {
   }
 
   Future<void> updateRecord(AttendanceRecord oldRecord, AttendanceRecord newRecord) async {
+    final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
+
+    // 1. Revert old stats
+    subject.totalClasses -= oldRecord.classCount;
+    if (oldRecord.status == AttendanceStatus.attended) {
+      subject.attendedClasses -= oldRecord.classCount;
+    }
+
+    // 2. Apply new stats
+    subject.totalClasses += newRecord.classCount;
+    if (newRecord.status == AttendanceStatus.attended) {
+      subject.attendedClasses += newRecord.classCount;
+    }
+    
+    // 3. Update DB
+    await _dbHelper.updateSubject(subject);
     await _dbHelper.updateRecord(newRecord);
     
-    // Recalculate stats if the status changed
-    if (oldRecord.status != newRecord.status) {
-       final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
-      // Revert old status
-      if (oldRecord.status == AttendanceStatus.attended) {
-        subject.attendedClasses -= oldRecord.classCount;
-      } 
-      // Apply new status
-      if (newRecord.status == AttendanceStatus.attended) {
-        subject.attendedClasses += newRecord.classCount;
-      }
-      await _dbHelper.updateSubject(subject);
-    }
+    // 4. Refresh UI
     await fetchSubjects();
   }
 

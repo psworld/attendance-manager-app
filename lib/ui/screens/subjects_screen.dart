@@ -1,4 +1,5 @@
 import 'package:attendance_manager_app/providers/planner_provider.dart';
+import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/subject_provider.dart';
@@ -9,6 +10,7 @@ import '../widgets/add_edit_subject_dialog.dart';
 import '../widgets/subject_card.dart';
 
 enum _Menu {
+  dashboard,
   backup,
   restore,
   reset,
@@ -38,6 +40,9 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
     final backupService = BackupService(subjectProvider, teacherProvider);
 
     switch (item) {
+      case _Menu.dashboard:
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagementDashboardScreen()));
+        break;
       case _Menu.backup:
         backupService.backupData(context);
         break;
@@ -147,6 +152,14 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
           PopupMenuButton<_Menu>(
             onSelected: _handleMenuSelection,
             itemBuilder: (BuildContext context) => <PopupMenuEntry<_Menu>>[
+              const PopupMenuItem<_Menu>(
+                value: _Menu.dashboard,
+                child: ListTile(
+                  leading: Icon(Icons.dashboard_customize_outlined),
+                  title: Text('Management Dashboard'),
+                ),
+              ),
+              const PopupMenuDivider(),
               const PopupMenuItem<_Menu>(
                 value: _Menu.backup,
                 child: ListTile(

@@ -1,5 +1,6 @@
 import 'package:attendance_manager_app/models/attendance_record.dart';
 import 'package:attendance_manager_app/models/department.dart';
+import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
@@ -28,8 +29,23 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
     // Create a mutable copy
     _editedRecord = AttendanceRecord.fromMap(widget.record.toMap());
 
-    final subject = context.read<SubjectProvider>().subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
-    _selectedDepartmentId = subject.departmentId;
+    final subjectProvider = context.read<SubjectProvider>();
+    final teacherProvider = context.read<TeacherProvider>();
+
+    try {
+      final subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+      _selectedDepartmentId = subject.departmentId;
+
+      // Defensive check to prevent dropdown crash if teacher is not in the selected department's list
+      if (_editedRecord.teacherId != null) {
+        final teachersInDept = teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId);
+        if (!teachersInDept.any((t) => t.id == _editedRecord.teacherId)) {
+          _editedRecord.teacherId = null;
+        }
+      }
+    } catch (e) {
+      // Subject might have been deleted, handle gracefully.
+    }
   }
 
   void _submit() async {
@@ -67,7 +83,14 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
   Widget build(BuildContext context) {
     final subjectProvider = context.watch<SubjectProvider>();
     final teacherProvider = context.watch<TeacherProvider>();
-    final subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+    Subject? subject;
+    try {
+      subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+    } catch (e) {
+      // Handle case where subject may have been deleted
+      Navigator.of(context).pop();
+      return const SizedBox.shrink();
+    }
 
     final filteredTeachers = _selectedDepartmentId == null
         ? <Teacher>[]
@@ -105,7 +128,10 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
                 items: teacherProvider.departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
                 onChanged: (value) => setState(() {
                   _selectedDepartmentId = value;
-                  _editedRecord.teacherId = null;
+                  // If the currently selected teacher is not in the new department, reset it.
+                  if (_editedRecord.teacherId != null && !filteredTeachers.any((t) => t.id == _editedRecord.teacherId)) {
+                      _editedRecord.teacherId = null;
+                  }
                 }),
                 validator: (v) => v == null ? 'Please select a department' : null,
               ),

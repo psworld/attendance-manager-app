@@ -24,6 +24,8 @@ class TestDataService {
 
     final random = Random();
 
+    final modalities = ['Lecture', 'Practical', 'Seminar', 'Clinical', 'Lab'];
+
     // 1. Generate Departments (MBBS Themed)
     final departments = {
       'Anatomy': ['Dr. Gray', 'Dr. Netter'],
@@ -36,13 +38,15 @@ class TestDataService {
     };
     
     final departmentIdMap = <String, int>{};
-    final teacherIds = <int>[];
+    final teachersByDept = <int, List<int>>{};
+
     for (final deptName in departments.keys) {
       final deptId = await db.insertDepartment(Department(name: deptName));
       departmentIdMap[deptName] = deptId;
+      teachersByDept[deptId] = [];
       for (final teacherName in departments[deptName]!) {
         final teacherId = await db.insertTeacher(Teacher(name: teacherName, departmentId: deptId));
-        teacherIds.add(teacherId);
+        teachersByDept[deptId]!.add(teacherId);
       }
     }
 
@@ -57,13 +61,17 @@ class TestDataService {
       'Obstetrics & Gynaecology': ['OBGYN Theory', 'OBGYN Postings'],
     };
 
-    final subjectIds = <int>[];
+    final subjectIdsByDept = <int, List<int>>{};
+
     for (final deptName in subjectsData.keys) {
        final deptId = departmentIdMap[deptName]!;
+       subjectIdsByDept[deptId] = [];
+       final teachersInDept = teachersByDept[deptId]!;
+
        for (final subjectName in subjectsData[deptName]!) {
           final subject = Subject(name: subjectName, departmentId: deptId, requiredPercentage: 75);
           final subjectId = await db.insertSubject(subject);
-          subjectIds.add(subjectId);
+          subjectIdsByDept[deptId]!.add(subjectId);
 
           int attendedClasses = 0;
           int totalClasses = 0;
@@ -78,8 +86,8 @@ class TestDataService {
               subjectId: subjectId,
               timestamp: timestamp,
               status: status,
-              teacherId: teacherIds[random.nextInt(teacherIds.length)],
-              modality: 'Lecture',
+              teacherId: teachersInDept[random.nextInt(teachersInDept.length)], // FIX: Teacher from same dept
+              modality: modalities[random.nextInt(modalities.length)],
               remark: random.nextDouble() < 0.2 ? 'Discussed important topics' : null,
               classCount: 1,
             );
@@ -103,22 +111,31 @@ class TestDataService {
     }
 
     // 3. Generate Timetable
-    for (int i = 0; i < subjectIds.length; i++) {
-      if (i >= 14) break; // Schedule first 14 subjects for variety
-      final subjectId = subjectIds[i];
-      final day = (i % 5) + 1; // Monday to Friday
-      final hour = 9 + (i % 8); // 9 AM to 4 PM
+    int subjectCounter = 0;
+    for(final deptId in subjectIdsByDept.keys) {
+        final subjectsInDept = subjectIdsByDept[deptId]!;
+        final teachersInDept = teachersByDept[deptId]!;
+        for (final subjectId in subjectsInDept) {
+            if(subjectCounter >= 14) break;
+            final day = (subjectCounter % 5) + 1; // Monday to Friday
+            final hour = 9 + (subjectCounter % 8); // 9 AM to 4 PM
 
-      final entry = TimetableEntry(
-          subjectId: subjectId,
-          dayOfWeek: day,
-          startTime: '${hour.toString().padLeft(2, '0')}:00',
-          endTime: '${(hour + 1).toString().padLeft(2, '0')}:00',
-          teacherId: teacherIds[random.nextInt(teacherIds.length)]);
-      await db.insertTimetableEntry(entry);
+            final entry = TimetableEntry(
+                subjectId: subjectId,
+                dayOfWeek: day,
+                startTime: '${hour.toString().padLeft(2, '0')}:00',
+                endTime: '${(hour + 1).toString().padLeft(2, '0')}:00',
+                modality: modalities[random.nextInt(modalities.length)],
+                teacherId: teachersInDept[random.nextInt(teachersInDept.length)]); // FIX: Teacher from same dept
+            await db.insertTimetableEntry(entry);
+            subjectCounter++;
+        }
     }
 
     // 4. Generate Schedule Exceptions
+    final allSubjectIds = subjectIdsByDept.values.expand((x) => x).toList();
+    final allTeacherIds = teachersByDept.values.expand((x) => x).toList();
+
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     final recurringClassesForTomorrow = await db.getTimetableEntriesForDay(tomorrow.weekday);
     if (recurringClassesForTomorrow.isNotEmpty) {
@@ -135,10 +152,11 @@ class TestDataService {
     final oneOffClass = ScheduleException(
         date: dayAfterTomorrow,
         status: ExceptionStatus.added,
-        subjectId: subjectIds.first,
+        subjectId: allSubjectIds.first,
         startTime: '14:00',
         endTime: '16:00',
-        teacherId: teacherIds.last);
+        modality: 'Special Lecture',
+        teacherId: allTeacherIds.last);
     await db.insertScheduleException(oneOffClass);
 
     // 5. Refresh all providers to update the UI

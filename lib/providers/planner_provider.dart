@@ -89,6 +89,8 @@ class PlannerProvider extends ChangeNotifier {
           subject: subjectMap[entry.subjectId]!,
           teacher: teacherMap[entry.teacherId],
           timetableId: entry.id,
+          modality: entry.modality,
+          timetableEntry: entry,
         ));
       }
     }
@@ -105,6 +107,7 @@ class PlannerProvider extends ChangeNotifier {
           subject: subjectMap[exception.subjectId]!,
           teacher: teacherMap[exception.teacherId],
           exceptionId: exception.id,
+          modality: exception.modality,
         ));
       }
     }
@@ -133,5 +136,10 @@ class PlannerProvider extends ChangeNotifier {
   Future<void> addScheduleException(ScheduleException exception) async {
     await _dbHelper.insertScheduleException(exception);
     await loadInitialSchedule(); // Refresh schedule
+  }
+
+  Future<void> deleteScheduleException(int id) async {
+    await _dbHelper.deleteScheduleException(id);
+    await loadInitialSchedule();
   }
 }
