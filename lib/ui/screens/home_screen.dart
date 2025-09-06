@@ -72,13 +72,14 @@ class _RecordedTodaySection extends StatelessWidget {
               const Card(child: ListTile(title: Text('No classes recorded yet for today.')))
             else
               ...todaysRecords.map((record) {
-                final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(name: 'Unknown'));
+                final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(name: 'Unknown', departmentId: -1));
                 
                 Teacher? teacher;
                 if (record.teacherId != null) {
-                  final matchingTeachers = teachers.where((t) => t.id == record.teacherId);
-                  if (matchingTeachers.isNotEmpty) {
-                    teacher = matchingTeachers.first;
+                  try {
+                     teacher = teachers.firstWhere((t) => t.id == record.teacherId);
+                  } catch(e) {
+                    teacher = null;
                   }
                 }
 
@@ -149,10 +150,23 @@ class _UpcomingClassCard extends StatelessWidget {
   final ScheduledClassView scheduledClass;
   const _UpcomingClassCard({required this.scheduledClass});
 
-  void _markAttendance(BuildContext context, AttendanceStatus status) async {
+  void _markAttendance(BuildContext context, AttendanceStatus status, {String? remark}) async {
     final subjectProvider = context.read<SubjectProvider>();
     final plannerProvider = context.read<PlannerProvider>();
 
+    final record = AttendanceRecord(
+      subjectId: scheduledClass.subject.id!,
+      timestamp: DateTime.now(),
+      status: status,
+      remark: remark,
+      teacherId: scheduledClass.teacher?.id,
+      modality: 'Scheduled',
+    );
+    await subjectProvider.markAttendance(record);
+    await plannerProvider.loadInitialSchedule();
+  }
+
+  void _showMarkingDialog(BuildContext context, AttendanceStatus status) async {
     final remarkController = TextEditingController();
 
     final bool? confirmed = await showDialog(
@@ -170,18 +184,14 @@ class _UpcomingClassCard extends StatelessWidget {
               ],
             ));
 
-    if (confirmed == true) {
-      final record = AttendanceRecord(
-        subjectId: scheduledClass.subject.id!,
-        timestamp: DateTime.now(),
-        status: status,
-        remark: remarkController.text.trim(),
-        teacherId: scheduledClass.teacher?.id,
-        modality: 'Scheduled',
-      );
-      await subjectProvider.markAttendance(record);
-      await plannerProvider.loadInitialSchedule();
+    if (confirmed == true && context.mounted) {
+      _markAttendance(context, status, remark: remarkController.text.trim());
     }
+  }
+
+  void _showDetailsDialog(BuildContext context) {
+    // TODO: Implement details/options dialog
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Details view coming soon!')));
   }
 
   @override
@@ -194,38 +204,40 @@ class _UpcomingClassCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       color: isPast ? Colors.grey.shade300 : null,
       child: InkWell(
-        onTap: () {
-          // TODO: Implement details/options dialog
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Details view coming soon!')));
-        },
+        onTap: () => _showDetailsDialog(context),
         child: Padding(
           padding: const EdgeInsets.all(12.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(DateFormat.yMMMEd().format(scheduledClass.date), style: Theme.of(context).textTheme.titleSmall),
+              Text(DateFormat.yMMMEd().format(scheduledClass.date),
+                  style: Theme.of(context).textTheme.titleSmall),
               const Divider(),
               Text(scheduledClass.subject.name, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text('${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}'),
+              Text(
+                  '${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}'),
               if (scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
-              if (scheduledClass.location != null) Text('Location: ${scheduledClass.location}'),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   FilledButton.icon(
                     onPressed: () => _markAttendance(context, AttendanceStatus.missed),
+                    onLongPress: () => _showMarkingDialog(context, AttendanceStatus.missed),
                     icon: const Icon(Icons.close),
                     label: const Text('Missed'),
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+                    style:
+                        FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: () => _markAttendance(context, AttendanceStatus.attended),
+                    onLongPress: () => _showMarkingDialog(context, AttendanceStatus.attended),
                     icon: const Icon(Icons.check),
                     label: const Text('Attended'),
-                    style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
                   ),
                 ],
               )

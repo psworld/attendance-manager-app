@@ -11,7 +11,6 @@ class ScheduleException {
   final String? startTime; // "HH:mm"
   final String? endTime; // "HH:mm"
   final int? teacherId;
-  final String? location;
 
   ScheduleException({
     this.id,
@@ -22,7 +21,6 @@ class ScheduleException {
     this.startTime,
     this.endTime,
     this.teacherId,
-    this.location,
   });
 
   Map<String, dynamic> toMap() {
@@ -35,7 +33,6 @@ class ScheduleException {
       'startTime': startTime,
       'endTime': endTime,
       'teacherId': teacherId,
-      'location': location,
     };
   }
 
@@ -49,7 +46,6 @@ class ScheduleException {
       startTime: map['startTime'],
       endTime: map['endTime'],
       teacherId: map['teacherId'],
-      location: map['location'],
     );
   }
 }

@@ -10,7 +10,7 @@ import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 4; // Incremented version
+  static const _databaseVersion = 5; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
@@ -40,13 +40,30 @@ class DatabaseHelper {
   }
 
   Future _onCreate(Database db, int version) async {
+     await db.execute('''
+          CREATE TABLE $tableDepartments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+          ''');
     await db.execute('''
           CREATE TABLE $tableSubjects (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
+            departmentId INTEGER NOT NULL,
             attendedClasses INTEGER NOT NULL,
             totalClasses INTEGER NOT NULL,
-            requiredPercentage INTEGER NOT NULL
+            requiredPercentage INTEGER NOT NULL,
+            FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
+          )
+          ''');
+    await db.execute('''
+          CREATE TABLE $tableTeachers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            departmentId INTEGER NOT NULL,
+            imagePath TEXT,
+            FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
           )
           ''');
     await db.execute('''
@@ -63,21 +80,6 @@ class DatabaseHelper {
             FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
           )
           ''');
-    await db.execute('''
-          CREATE TABLE $tableDepartments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE
-          )
-          ''');
-    await db.execute('''
-          CREATE TABLE $tableTeachers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            departmentId INTEGER NOT NULL,
-            imagePath TEXT,
-            FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
-          )
-          ''');
     await _createPlannerTables(db);
   }
 
@@ -90,7 +92,6 @@ class DatabaseHelper {
             startTime TEXT NOT NULL,
             endTime TEXT NOT NULL,
             teacherId INTEGER,
-            location TEXT,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
             FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
           )
@@ -105,7 +106,6 @@ class DatabaseHelper {
             startTime TEXT,
             endTime TEXT,
             teacherId INTEGER,
-            location TEXT,
             FOREIGN KEY (timetableId) REFERENCES $tableTimetable (id) ON DELETE CASCADE,
             FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
             FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
@@ -115,13 +115,12 @@ class DatabaseHelper {
 
   Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      // Add columns to records table
+      // This migration path is for very old versions, assuming tables were different.
+      // It's kept for historical consistency but may not be strictly needed for new installs.
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN remark TEXT;');
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN teacherId INTEGER;');
       await db.execute('ALTER TABLE $tableRecords ADD COLUMN modality TEXT;');
-
-      // Create new tables
-      await db.execute('''
+       await db.execute('''
           CREATE TABLE $tableDepartments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE
@@ -142,6 +141,12 @@ class DatabaseHelper {
     }
     if (oldVersion < 4) {
       await _createPlannerTables(db);
+    }
+    if (oldVersion < 5) {
+        await db.execute('ALTER TABLE $tableSubjects ADD COLUMN departmentId INTEGER REFERENCES $tableDepartments(id)');
+        await db.execute('DROP TABLE IF EXISTS $tableTimetable');
+        await db.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
+        await _createPlannerTables(db);
     }
   }
 
@@ -238,8 +243,8 @@ class DatabaseHelper {
     final res = await db.query(tableTimetable, where: 'dayOfWeek = ?', whereArgs: [dayOfWeek], orderBy: 'startTime ASC');
     return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
   }
-  
-    Future<List<TimetableEntry>> getAllTimetableEntries() async {
+
+  Future<List<TimetableEntry>> getAllTimetableEntries() async {
     Database db = await instance.database;
     final res = await db.query(tableTimetable, orderBy: 'dayOfWeek, startTime ASC');
     return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];

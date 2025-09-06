@@ -6,6 +6,7 @@ part 'subject.g.dart';
 class Subject {
   int? id;
   String name;
+  int departmentId;
   int attendedClasses;
   int totalClasses;
   int requiredPercentage;
@@ -13,6 +14,7 @@ class Subject {
   Subject({
     this.id,
     required this.name,
+    required this.departmentId,
     this.attendedClasses = 0,
     this.totalClasses = 0,
     this.requiredPercentage = 75,
@@ -29,6 +31,7 @@ class Subject {
     return Subject(
       id: map['id'],
       name: map['name'],
+      departmentId: map['departmentId'],
       attendedClasses: map['attendedClasses'],
       totalClasses: map['totalClasses'],
       requiredPercentage: map['requiredPercentage'],
@@ -39,6 +42,7 @@ class Subject {
     return {
       'id': id,
       'name': name,
+      'departmentId': departmentId,
       'attendedClasses': attendedClasses,
       'totalClasses': totalClasses,
       'requiredPercentage': requiredPercentage,

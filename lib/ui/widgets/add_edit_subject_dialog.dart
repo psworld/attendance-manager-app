@@ -1,3 +1,5 @@
+import 'package:attendance_manager_app/models/department.dart';
+import 'package:attendance_manager_app/providers/teacher_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/subject.dart';
@@ -15,6 +17,7 @@ class AddEditSubjectDialog extends StatefulWidget {
 class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
   final _formKey = GlobalKey<FormState>();
   late String _subjectName;
+  int? _departmentId;
   late double _requiredPercentage;
   late TextEditingController _nameController;
 
@@ -22,7 +25,8 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
   void initState() {
     super.initState();
     _subjectName = widget.subject?.name ?? '';
-    _requiredPercentage = widget.subject?.requiredPercentage.toDouble() ?? 80.0;
+    _departmentId = widget.subject?.departmentId;
+    _requiredPercentage = widget.subject?.requiredPercentage.toDouble() ?? 75.0;
     _nameController = TextEditingController(text: _subjectName);
   }
 
@@ -34,6 +38,7 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
         // Add new subject
         final newSubject = Subject(
           name: _subjectName,
+          departmentId: _departmentId!,
           requiredPercentage: _requiredPercentage.round(),
         );
         provider.addSubject(newSubject);
@@ -41,6 +46,7 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
         // Edit existing subject
         final updatedSubject = widget.subject!;
         updatedSubject.name = _subjectName;
+        updatedSubject.departmentId = _departmentId!;
         updatedSubject.requiredPercentage = _requiredPercentage.round();
         provider.updateSubject(updatedSubject);
       }
@@ -51,10 +57,10 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.subject != null;
+    final departments = context.watch<TeacherProvider>().departments;
     return SingleChildScrollView(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
         child: Form(
           key: _formKey,
           child: Column(
@@ -79,6 +85,14 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
                   return null;
                 },
                 onSaved: (value) => _subjectName = value!,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: _departmentId,
+                decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
+                items: departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+                onChanged: (value) => setState(() => _departmentId = value),
+                validator: (v) => v == null ? 'Please select a department' : null,
               ),
               const SizedBox(height: 24),
               Text(

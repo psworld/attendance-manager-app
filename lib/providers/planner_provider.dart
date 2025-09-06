@@ -88,7 +88,6 @@ class PlannerProvider extends ChangeNotifier {
           endTime: entry.endTime,
           subject: subjectMap[entry.subjectId]!,
           teacher: teacherMap[entry.teacherId],
-          location: entry.location,
           timetableId: entry.id,
         ));
       }
@@ -105,7 +104,6 @@ class PlannerProvider extends ChangeNotifier {
           endTime: exception.endTime!,
           subject: subjectMap[exception.subjectId]!,
           teacher: teacherMap[exception.teacherId],
-          location: exception.location,
           exceptionId: exception.id,
         ));
       }

@@ -10,7 +10,6 @@ class ScheduledClassView {
   // Details
   final Subject subject;
   final Teacher? teacher;
-  final String? location;
 
   // Can be used to trace back to original entry if needed for editing/cancelling
   final int? timetableId;
@@ -22,7 +21,6 @@ class ScheduledClassView {
     required this.endTime,
     required this.subject,
     this.teacher,
-    this.location,
     this.timetableId,
     this.exceptionId,
   });

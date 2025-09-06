@@ -5,7 +5,6 @@ class TimetableEntry {
   final String startTime; // "HH:mm"
   final String endTime; // "HH:mm"
   final int? teacherId;
-  final String? location;
 
   TimetableEntry({
     this.id,
@@ -14,7 +13,6 @@ class TimetableEntry {
     required this.startTime,
     required this.endTime,
     this.teacherId,
-    this.location,
   });
 
   Map<String, dynamic> toMap() {
@@ -25,7 +23,6 @@ class TimetableEntry {
       'startTime': startTime,
       'endTime': endTime,
       'teacherId': teacherId,
-      'location': location,
     };
   }
 
@@ -37,7 +34,6 @@ class TimetableEntry {
       startTime: map['startTime'],
       endTime: map['endTime'],
       teacherId: map['teacherId'],
-      location: map['location'],
     );
   }
 }

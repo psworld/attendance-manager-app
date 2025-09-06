@@ -66,7 +66,7 @@ class _DayScheduleView extends StatelessWidget {
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
-        final subject = subjectsMap[entry.subjectId] ?? Subject(name: 'Unknown');
+        final subject = subjectsMap[entry.subjectId] ?? Subject(name: 'Unknown', departmentId: -1);
         final startTime = DateFormat.jm().format(DateTime.parse('2022-01-01 ${entry.startTime}'));
         final endTime = DateFormat.jm().format(DateTime.parse('2022-01-01 ${entry.endTime}'));
 

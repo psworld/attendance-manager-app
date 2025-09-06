@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
@@ -26,26 +27,44 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
   ScheduleType _scheduleType = ScheduleType.recurring;
 
   // Form fields
+  int? _selectedDepartmentId;
   int? _selectedSubjectId;
   int _dayOfWeek = 1;
   DateTime _oneOffDate = DateTime.now();
-  TimeOfDay _startTime = TimeOfDay.now();
-  TimeOfDay _endTime = TimeOfDay(hour: TimeOfDay.now().hour + 1, minute: TimeOfDay.now().minute);
+  TimeOfDay _startTime = const TimeOfDay(hour: 9, minute: 0);
+  TimeOfDay _endTime = const TimeOfDay(hour: 10, minute: 0);
   int? _selectedTeacherId;
-  final _locationController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    // If editing, pre-fill the form fields
     if (widget.timetableEntry != null) {
       final entry = widget.timetableEntry!;
       _scheduleType = ScheduleType.recurring;
+
+      // Pre-fill subject and find its department
       _selectedSubjectId = entry.subjectId;
+      final subjectProvider = context.read<SubjectProvider>();
+      try {
+        final subject = subjectProvider.subjects.firstWhere(
+          (s) => s.id == entry.subjectId,
+        );
+        _selectedDepartmentId = subject.departmentId;
+      } catch (e) {
+        // Subject might not exist, handle gracefully
+      }
+
       _dayOfWeek = entry.dayOfWeek;
-      _startTime = TimeOfDay(hour: int.parse(entry.startTime.split(':')[0]), minute: int.parse(entry.startTime.split(':')[1]));
-      _endTime = TimeOfDay(hour: int.parse(entry.endTime.split(':')[0]), minute: int.parse(entry.endTime.split(':')[1]));
+      _startTime = TimeOfDay(
+        hour: int.parse(entry.startTime.split(':')[0]),
+        minute: int.parse(entry.startTime.split(':')[1]),
+      );
+      _endTime = TimeOfDay(
+        hour: int.parse(entry.endTime.split(':')[0]),
+        minute: int.parse(entry.endTime.split(':')[1]),
+      );
       _selectedTeacherId = entry.teacherId;
-      _locationController.text = entry.location ?? '';
     }
   }
 
@@ -69,7 +88,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: _oneOffDate,
-      firstDate: DateTime.now(),
+      firstDate: DateTime.now().subtract(const Duration(days: 30)),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (picked != null && picked != _oneOffDate) {
@@ -83,9 +102,12 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
       final planner = context.read<PlannerProvider>();
+      final navigator = Navigator.of(context);
 
-      final startTimeStr = '${_startTime.hour.toString().padLeft(2, '0')}:${_startTime.minute.toString().padLeft(2, '0')}';
-      final endTimeStr = '${_endTime.hour.toString().padLeft(2, '0')}:${_endTime.minute.toString().padLeft(2, '0')}';
+      final startTimeStr =
+          '${_startTime.hour.toString().padLeft(2, '0')}:${_startTime.minute.toString().padLeft(2, '0')}';
+      final endTimeStr =
+          '${_endTime.hour.toString().padLeft(2, '0')}:${_endTime.minute.toString().padLeft(2, '0')}';
 
       if (_scheduleType == ScheduleType.recurring) {
         final entry = TimetableEntry(
@@ -95,9 +117,8 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
           startTime: startTimeStr,
           endTime: endTimeStr,
           teacherId: _selectedTeacherId,
-          location: _locationController.text.trim(),
         );
-        if(entry.id == null) {
+        if (entry.id == null) {
           planner.addTimetableEntry(entry);
         } else {
           planner.updateTimetableEntry(entry);
@@ -110,11 +131,10 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
           startTime: startTimeStr,
           endTime: endTimeStr,
           teacherId: _selectedTeacherId,
-          location: _locationController.text.trim(),
         );
         planner.addScheduleException(exception);
       }
-      Navigator.of(context).pop();
+      navigator.pop();
     }
   }
 
@@ -122,24 +142,67 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
   Widget build(BuildContext context) {
     final subjects = context.watch<SubjectProvider>().subjects;
     final teachers = context.watch<TeacherProvider>().teachers;
+    final departments = context.watch<TeacherProvider>().departments;
     final isEditing = widget.timetableEntry != null;
+
+    final filteredSubjects = _selectedDepartmentId == null
+        ? <Subject>[]
+        : subjects
+              .where((s) => s.departmentId == _selectedDepartmentId)
+              .toList();
+    final filteredTeachers = _selectedDepartmentId == null
+        ? <Teacher>[]
+        : teachers
+              .where((t) => t.departmentId == _selectedDepartmentId)
+              .toList();
 
     return SingleChildScrollView(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(isEditing ? 'Edit Schedule' : 'Add to Schedule', style: Theme.of(context).textTheme.headlineSmall),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isEditing ? 'Edit Schedule' : 'Add to Schedule',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  if (isEditing)
+                    IconButton(
+                      onPressed: () {
+                        context.read<PlannerProvider>().deleteTimetableEntry(
+                          widget.timetableEntry!.id!,
+                        );
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    ),
+                ],
+              ),
               const SizedBox(height: 16),
               if (!isEditing)
                 SegmentedButton<ScheduleType>(
                   segments: const [
-                    ButtonSegment(value: ScheduleType.recurring, label: Text('Recurring'), icon: Icon(Icons.repeat)),
-                    ButtonSegment(value: ScheduleType.oneOff, label: Text('One-Off'), icon: Icon(Icons.event)),
+                    ButtonSegment(
+                      value: ScheduleType.recurring,
+                      label: Text('Recurring'),
+                      icon: Icon(Icons.repeat),
+                    ),
+                    ButtonSegment(
+                      value: ScheduleType.oneOff,
+                      label: Text('One-Off'),
+                      icon: Icon(Icons.event),
+                    ),
                   ],
                   selected: {_scheduleType},
                   onSelectionChanged: (newSelection) {
@@ -150,17 +213,51 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
                 ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
-                initialValue: _selectedSubjectId,
-                decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-                items: subjects.map((Subject s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
-                onChanged: (value) => setState(() => _selectedSubjectId = value),
+                value: _selectedDepartmentId,
+                decoration: const InputDecoration(
+                  labelText: 'Department',
+                  border: OutlineInputBorder(),
+                ),
+                items: departments
+                    .map(
+                      (Department d) =>
+                          DropdownMenuItem(value: d.id, child: Text(d.name)),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() {
+                  _selectedDepartmentId = value;
+                  _selectedSubjectId =
+                      null; // Reset subject when department changes
+                  _selectedTeacherId =
+                      null; // Reset teacher when department changes
+                }),
+                validator: (v) =>
+                    v == null ? 'Please select a department' : null,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int?>(
+                value: _selectedSubjectId,
+                decoration: const InputDecoration(
+                  labelText: 'Subject',
+                  border: OutlineInputBorder(),
+                ),
+                items: filteredSubjects
+                    .map<DropdownMenuItem<int?>>(
+                      (s) => DropdownMenuItem(value: s.id, child: Text(s.name)),
+                    )
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _selectedSubjectId = value),
                 validator: (v) => v == null ? 'Please select a subject' : null,
               ),
               const SizedBox(height: 16),
               if (_scheduleType == ScheduleType.recurring)
                 DropdownButtonFormField<int>(
-                  initialValue: _dayOfWeek,
-                  decoration: const InputDecoration(labelText: 'Day of Week', border: OutlineInputBorder()),
+                  value: _dayOfWeek,
+                  decoration: const InputDecoration(
+                    labelText: 'Day of Week',
+                    border: OutlineInputBorder(),
+                  ),
                   items: const [
                     DropdownMenuItem(value: 1, child: Text('Monday')),
                     DropdownMenuItem(value: 2, child: Text('Tuesday')),
@@ -174,44 +271,62 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
                 )
               else
                 ListTile(
-                  title: Text('Date: ${DateFormat.yMMMEd().format(_oneOffDate)}'),
+                  title: Text(
+                    'Date: ${DateFormat.yMMMEd().format(_oneOffDate)}',
+                  ),
                   trailing: const Icon(Icons.calendar_today),
                   onTap: () => _selectDate(context),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: Colors.grey.shade400)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                    side: BorderSide(color: Colors.grey.shade400),
+                  ),
                 ),
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: ListTile(
-                      title: Text('Start: ${_startTime.format(context)}'),
+                      title: Text(
+                        'Start: ${DateFormat.jm().format(DateTime(2023, 1, 1, _startTime.hour, _startTime.minute))}',
+                      ),
                       trailing: const Icon(Icons.access_time),
                       onTap: () => _selectTime(context, true),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: Colors.grey.shade400)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                        side: BorderSide(color: Colors.grey.shade400),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: ListTile(
-                      title: Text('End: ${_endTime.format(context)}'),
+                      title: Text(
+                        'End: ${DateFormat.jm().format(DateTime(2023, 1, 1, _endTime.hour, _endTime.minute))}',
+                      ),
                       trailing: const Icon(Icons.access_time),
                       onTap: () => _selectTime(context, false),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: Colors.grey.shade400)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                        side: BorderSide(color: Colors.grey.shade400),
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int?>(
-                 initialValue: _selectedTeacherId,
-                decoration: const InputDecoration(labelText: 'Teacher (Optional)', border: OutlineInputBorder()),
-                items: teachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
-                onChanged: (value) => setState(() => _selectedTeacherId = value),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _locationController,
-                decoration: const InputDecoration(labelText: 'Location (Optional)', border: OutlineInputBorder()),
+                value: _selectedTeacherId,
+                decoration: const InputDecoration(
+                  labelText: 'Teacher (Optional)',
+                  border: OutlineInputBorder(),
+                ),
+                items: filteredTeachers
+                    .map<DropdownMenuItem<int?>>(
+                      (t) => DropdownMenuItem(value: t.id, child: Text(t.name)),
+                    )
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _selectedTeacherId = value),
               ),
               const SizedBox(height: 24),
               SizedBox(

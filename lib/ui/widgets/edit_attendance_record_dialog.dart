@@ -1,4 +1,5 @@
 import 'package:attendance_manager_app/models/attendance_record.dart';
+import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
@@ -17,26 +18,60 @@ class EditAttendanceRecordDialog extends StatefulWidget {
 class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog> {
   final _formKey = GlobalKey<FormState>();
   late AttendanceRecord _editedRecord;
+  int? _selectedDepartmentId;
+
+  final List<String> _modalities = ['Lecture', 'Seminar', 'SGD', 'SDL', 'Practical', 'Other', 'Scheduled'];
 
   @override
   void initState() {
     super.initState();
     // Create a mutable copy
     _editedRecord = AttendanceRecord.fromMap(widget.record.toMap());
+
+    final subject = context.read<SubjectProvider>().subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+    _selectedDepartmentId = subject.departmentId;
   }
 
-  void _submit() {
+  void _submit() async {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
-      context.read<SubjectProvider>().updateRecord(widget.record, _editedRecord);
-      Navigator.of(context).pop();
+      final provider = context.read<SubjectProvider>();
+      // Use a local variable for the navigator before the async gap.
+      final navigator = Navigator.of(context);
+      await provider.updateRecord(widget.record, _editedRecord);
+      navigator.pop();
     }
+  }
+
+  Future<void> _selectDateTime() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _editedRecord.timestamp,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (date == null) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_editedRecord.timestamp),
+    );
+    if (time == null) return;
+
+    setState(() {
+      _editedRecord.timestamp = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final subject = context.read<SubjectProvider>().subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
-    final teachers = context.read<TeacherProvider>().teachers;
+    final subjectProvider = context.watch<SubjectProvider>();
+    final teacherProvider = context.watch<TeacherProvider>();
+    final subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+
+    final filteredTeachers = _selectedDepartmentId == null
+        ? <Teacher>[]
+        : teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId).toList();
 
     return AlertDialog(
       title: Text('Edit Record for ${subject.name}'),
@@ -45,11 +80,17 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Recorded on: ${DateFormat.yMMMEd().add_jm().format(_editedRecord.timestamp)}'),
+              ListTile(
+                title: Text(DateFormat.yMMMEd().add_jm().format(_editedRecord.timestamp)),
+                trailing: const Icon(Icons.calendar_today),
+                onTap: _selectDateTime,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: Colors.grey.shade400)),
+              ),
               const SizedBox(height: 16),
               DropdownButtonFormField<AttendanceStatus>(
-                initialValue: _editedRecord.status,
+                value: _editedRecord.status,
                 decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
                 items: const [
                   DropdownMenuItem(value: AttendanceStatus.attended, child: Text('Attended')),
@@ -58,10 +99,21 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
                 onChanged: (value) => setState(() => _editedRecord.status = value!),
               ),
               const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                value: _selectedDepartmentId,
+                decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
+                items: teacherProvider.departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+                onChanged: (value) => setState(() {
+                  _selectedDepartmentId = value;
+                  _editedRecord.teacherId = null;
+                }),
+                validator: (v) => v == null ? 'Please select a department' : null,
+              ),
+              const SizedBox(height: 16),
               DropdownButtonFormField<int?>(
-                initialValue: _editedRecord.teacherId,
+                value: _editedRecord.teacherId,
                 decoration: const InputDecoration(labelText: 'Teacher', border: OutlineInputBorder()),
-                items: teachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+                items: filteredTeachers.map<DropdownMenuItem<int?>>((t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
                 onChanged: (value) => setState(() => _editedRecord.teacherId = value),
               ),
               const SizedBox(height: 16),
@@ -69,6 +121,27 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
                 initialValue: _editedRecord.remark,
                 decoration: const InputDecoration(labelText: 'Remark / Note', border: OutlineInputBorder()),
                 onSaved: (value) => _editedRecord.remark = value,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String?>(
+                value: _editedRecord.modality,
+                decoration: const InputDecoration(labelText: 'Modality', border: OutlineInputBorder()),
+                items: _modalities.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                onChanged: (value) => setState(() => _editedRecord.modality = value),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                initialValue: _editedRecord.classCount.toString(),
+                decoration: const InputDecoration(labelText: 'Class Count', border: OutlineInputBorder()),
+                keyboardType: TextInputType.number,
+                onSaved: (value) => _editedRecord.classCount = int.tryParse(value ?? '1') ?? 1,
+                validator: (v) {
+                  if (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0) {
+                    return 'Must be > 0';
+                  }
+                  return null;
+                },
               ),
             ],
           ),
