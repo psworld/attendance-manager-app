@@ -109,7 +109,7 @@ class _RecordedTodaySection extends StatelessWidget {
 
 class _StatusChip extends StatelessWidget {
   final AttendanceStatus status;
-  const _StatusChip(this.status, {super.key});
+  const _StatusChip(this.status);
 
   @override
   Widget build(BuildContext context) {

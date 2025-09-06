@@ -6,8 +6,11 @@ import '../../providers/teacher_provider.dart';
 class AddEditTeacherDialog extends StatefulWidget {
   final Teacher? teacher;
   final int? initialDepartmentId;
-  const AddEditTeacherDialog(
-      {super.key, this.teacher, this.initialDepartmentId});
+  const AddEditTeacherDialog({
+    super.key,
+    this.teacher,
+    this.initialDepartmentId,
+  });
 
   @override
   State<AddEditTeacherDialog> createState() => _AddEditTeacherDialogState();
@@ -85,7 +88,9 @@ class _AddEditTeacherDialogState extends State<AddEditTeacherDialog> {
                 children: [
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(labelText: 'Teacher Name'),
+                    decoration: const InputDecoration(
+                      labelText: 'Teacher Name',
+                    ),
                     validator: (value) =>
                         value!.trim().isEmpty ? 'Please enter a name' : null,
                     textCapitalization: TextCapitalization.words,
@@ -93,18 +98,22 @@ class _AddEditTeacherDialogState extends State<AddEditTeacherDialog> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _designationController,
-                    decoration: const InputDecoration(labelText: 'Designation (e.g., Professor)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Designation (e.g., Professor)',
+                    ),
                     textCapitalization: TextCapitalization.words,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<int>(
-                    value: _selectedDepartmentId,
+                    initialValue: _selectedDepartmentId,
                     decoration: const InputDecoration(labelText: 'Department'),
                     items: provider.departments
-                        .map((dept) => DropdownMenuItem(
-                              value: dept.id,
-                              child: Text(dept.name),
-                            ))
+                        .map(
+                          (dept) => DropdownMenuItem(
+                            value: dept.id,
+                            child: Text(dept.name),
+                          ),
+                        )
                         .toList(),
                     onChanged: (value) {
                       setState(() {

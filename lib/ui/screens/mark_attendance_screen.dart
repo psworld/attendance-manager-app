@@ -11,8 +11,11 @@ class MarkAttendanceScreen extends StatefulWidget {
   final Subject subject;
   final AttendanceStatus status;
 
-  const MarkAttendanceScreen(
-      {super.key, required this.subject, required this.status});
+  const MarkAttendanceScreen({
+    super.key,
+    required this.subject,
+    required this.status,
+  });
 
   @override
   State<MarkAttendanceScreen> createState() => _MarkAttendanceScreenState();
@@ -26,7 +29,10 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
   int _classCount = 1;
 
   void _submit() {
-    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
+    final subjectProvider = Provider.of<SubjectProvider>(
+      context,
+      listen: false,
+    );
 
     final newRecord = AttendanceRecord(
       subjectId: widget.subject.id!,
@@ -50,9 +56,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
     final buttonText = isAttended ? 'Confirm Attendance' : 'Confirm Absence';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('$title for ${widget.subject.name}'),
-      ),
+      appBar: AppBar(title: Text('$title for ${widget.subject.name}')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -71,9 +75,9 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                         return const Iterable<Teacher>.empty();
                       }
                       return teacherProvider.teachers.where((Teacher teacher) {
-                        return teacher.name
-                            .toLowerCase()
-                            .contains(textEditingValue.text.toLowerCase());
+                        return teacher.name.toLowerCase().contains(
+                          textEditingValue.text.toLowerCase(),
+                        );
                       });
                     },
                     onSelected: (Teacher selection) {
@@ -82,17 +86,19 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                         _teacherController.text = selection.name;
                       });
                     },
-                    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
-                       _teacherController.text = _selectedTeacher?.name ?? '';
-                       return TextFormField(
-                         controller: controller,
-                         focusNode: focusNode,
-                         decoration: const InputDecoration(
-                           labelText: 'Search for a teacher',
-                           border: OutlineInputBorder(),
-                         ),
-                       );
-                    },
+                    fieldViewBuilder:
+                        (context, controller, focusNode, onFieldSubmitted) {
+                          _teacherController.text =
+                              _selectedTeacher?.name ?? '';
+                          return TextFormField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            decoration: const InputDecoration(
+                              labelText: 'Search for a teacher',
+                              border: OutlineInputBorder(),
+                            ),
+                          );
+                        },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -122,16 +128,18 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
             Text('Modality', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedModality,
+              initialValue: _selectedModality,
               decoration: const InputDecoration(
                 labelText: 'Select class type',
                 border: OutlineInputBorder(),
               ),
               items: teacherProvider.modalitySuggestions
-                  .map((modality) => DropdownMenuItem(
-                        value: modality,
-                        child: Text(modality),
-                      ))
+                  .map(
+                    (modality) => DropdownMenuItem(
+                      value: modality,
+                      child: Text(modality),
+                    ),
+                  )
                   .toList(),
               onChanged: (value) {
                 setState(() {
@@ -142,7 +150,10 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
             const SizedBox(height: 24),
 
             // Class Count
-            Text('Number of Classes', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Number of Classes',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -153,7 +164,10 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                       ? () => setState(() => _classCount--)
                       : null,
                 ),
-                Text('$_classCount class(es)', style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  '$_classCount class(es)',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
                   onPressed: () => setState(() => _classCount++),
@@ -163,7 +177,10 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
             const SizedBox(height: 24),
 
             // Remark Input
-            Text('Remark / Note', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Remark / Note',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _remarkController,
@@ -185,8 +202,12 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
           child: FilledButton(
             onPressed: _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: isAttended ? Colors.green.shade700 : Theme.of(context).colorScheme.error,
-              foregroundColor: isAttended ? Colors.white : Theme.of(context).colorScheme.onError,
+              backgroundColor: isAttended
+                  ? Colors.green.shade700
+                  : Theme.of(context).colorScheme.error,
+              foregroundColor: isAttended
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onError,
             ),
             child: Text(buttonText),
           ),

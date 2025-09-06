@@ -13,10 +13,12 @@ class EditAttendanceRecordDialog extends StatefulWidget {
   const EditAttendanceRecordDialog({super.key, required this.record});
 
   @override
-  State<EditAttendanceRecordDialog> createState() => _EditAttendanceRecordDialogState();
+  State<EditAttendanceRecordDialog> createState() =>
+      _EditAttendanceRecordDialogState();
 }
 
-class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog> {
+class _EditAttendanceRecordDialogState
+    extends State<EditAttendanceRecordDialog> {
   final _formKey = GlobalKey<FormState>();
   late AttendanceRecord _editedRecord;
   int? _selectedDepartmentId;
@@ -31,12 +33,16 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
     final teacherProvider = context.read<TeacherProvider>();
 
     try {
-      final subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+      final subject = subjectProvider.subjects.firstWhere(
+        (s) => s.id == _editedRecord.subjectId,
+      );
       _selectedDepartmentId = subject.departmentId;
 
       // Defensive check to prevent dropdown crash if teacher is not in the selected department's list
       if (_editedRecord.teacherId != null) {
-        final teachersInDept = teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId);
+        final teachersInDept = teacherProvider.teachers.where(
+          (t) => t.departmentId == _selectedDepartmentId,
+        );
         if (!teachersInDept.any((t) => t.id == _editedRecord.teacherId)) {
           _editedRecord.teacherId = null;
         }
@@ -73,7 +79,13 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
     if (time == null) return;
 
     setState(() {
-      _editedRecord.timestamp = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _editedRecord.timestamp = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -85,7 +97,9 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
 
     Subject? subject;
     try {
-      subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+      subject = subjectProvider.subjects.firstWhere(
+        (s) => s.id == _editedRecord.subjectId,
+      );
     } catch (e) {
       // Handle case where subject may have been deleted
       Navigator.of(context).pop();
@@ -94,7 +108,9 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
 
     final filteredTeachers = _selectedDepartmentId == null
         ? <Teacher>[]
-        : teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId).toList();
+        : teacherProvider.teachers
+              .where((t) => t.departmentId == _selectedDepartmentId)
+              .toList();
 
     return AlertDialog(
       title: Text('Edit Record for ${subject.name}'),
@@ -106,62 +122,110 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ListTile(
-                title: Text(DateFormat.yMMMEd().add_jm().format(_editedRecord.timestamp)),
+                title: Text(
+                  DateFormat.yMMMEd().add_jm().format(_editedRecord.timestamp),
+                ),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: _selectDateTime,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: Colors.grey.shade400)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                  side: BorderSide(color: Colors.grey.shade400),
+                ),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<AttendanceStatus>(
-                value: _editedRecord.status,
-                decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+                initialValue: _editedRecord.status,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(),
+                ),
                 items: const [
-                  DropdownMenuItem(value: AttendanceStatus.attended, child: Text('Attended')),
-                  DropdownMenuItem(value: AttendanceStatus.missed, child: Text('Missed')),
+                  DropdownMenuItem(
+                    value: AttendanceStatus.attended,
+                    child: Text('Attended'),
+                  ),
+                  DropdownMenuItem(
+                    value: AttendanceStatus.missed,
+                    child: Text('Missed'),
+                  ),
                 ],
-                onChanged: (value) => setState(() => _editedRecord.status = value!),
+                onChanged: (value) =>
+                    setState(() => _editedRecord.status = value!),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
-                value: _selectedDepartmentId,
-                decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-                items: teacherProvider.departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+                initialValue: _selectedDepartmentId,
+                decoration: const InputDecoration(
+                  labelText: 'Department',
+                  border: OutlineInputBorder(),
+                ),
+                items: teacherProvider.departments
+                    .map(
+                      (Department d) =>
+                          DropdownMenuItem(value: d.id, child: Text(d.name)),
+                    )
+                    .toList(),
                 onChanged: (value) => setState(() {
                   _selectedDepartmentId = value;
                   // If the currently selected teacher is not in the new department, reset it.
-                  if (_editedRecord.teacherId != null && !filteredTeachers.any((t) => t.id == _editedRecord.teacherId)) {
-                      _editedRecord.teacherId = null;
+                  if (_editedRecord.teacherId != null &&
+                      !filteredTeachers.any(
+                        (t) => t.id == _editedRecord.teacherId,
+                      )) {
+                    _editedRecord.teacherId = null;
                   }
                 }),
-                validator: (v) => v == null ? 'Please select a department' : null,
+                validator: (v) =>
+                    v == null ? 'Please select a department' : null,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int?>(
-                value: _editedRecord.teacherId,
-                decoration: const InputDecoration(labelText: 'Teacher', border: OutlineInputBorder()),
-                items: filteredTeachers.map<DropdownMenuItem<int?>>((t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
-                onChanged: (value) => setState(() => _editedRecord.teacherId = value),
+                initialValue: _editedRecord.teacherId,
+                decoration: const InputDecoration(
+                  labelText: 'Teacher',
+                  border: OutlineInputBorder(),
+                ),
+                items: filteredTeachers
+                    .map<DropdownMenuItem<int?>>(
+                      (t) => DropdownMenuItem(value: t.id, child: Text(t.name)),
+                    )
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _editedRecord.teacherId = value),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 initialValue: _editedRecord.remark,
-                decoration: const InputDecoration(labelText: 'Remark / Note', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Remark / Note',
+                  border: OutlineInputBorder(),
+                ),
                 onSaved: (value) => _editedRecord.remark = value,
                 textCapitalization: TextCapitalization.sentences,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String?>(
-                value: _editedRecord.modality,
-                decoration: const InputDecoration(labelText: 'Modality', border: OutlineInputBorder()),
-                items: modalitySuggestions.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                onChanged: (value) => setState(() => _editedRecord.modality = value),
+                initialValue: _editedRecord.modality,
+                decoration: const InputDecoration(
+                  labelText: 'Modality',
+                  border: OutlineInputBorder(),
+                ),
+                items: modalitySuggestions
+                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _editedRecord.modality = value),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 initialValue: _editedRecord.classCount.toString(),
-                decoration: const InputDecoration(labelText: 'Class Count', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Class Count',
+                  border: OutlineInputBorder(),
+                ),
                 keyboardType: TextInputType.number,
-                onSaved: (value) => _editedRecord.classCount = int.tryParse(value ?? '1') ?? 1,
+                onSaved: (value) =>
+                    _editedRecord.classCount = int.tryParse(value ?? '1') ?? 1,
                 validator: (v) {
                   if (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0) {
                     return 'Must be > 0';
@@ -178,10 +242,7 @@ class _EditAttendanceRecordDialogState extends State<EditAttendanceRecordDialog>
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Save Changes'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Save Changes')),
       ],
     );
   }

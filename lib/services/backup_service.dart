@@ -39,8 +39,10 @@ class BackupService {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-                content:
-                    Text('Storage permission is required to create a backup.')),
+              content: Text(
+                'Storage permission is required to create a backup.',
+              ),
+            ),
           );
         }
         return;
@@ -73,14 +75,15 @@ class BackupService {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Backup saved to Downloads folder as $fileName')),
+            content: Text('Backup saved to Downloads folder as $fileName'),
+          ),
         );
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Backup failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Backup failed: $e')));
       }
     }
   }
@@ -93,9 +96,11 @@ class BackupService {
       );
 
       if (result == null || result.files.single.path == null) {
-        if (context.mounted)
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Restore cancelled.')));
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Restore cancelled.')));
+        }
         return;
       }
 
@@ -164,12 +169,14 @@ class BackupService {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Data restored successfully.')));
+          const SnackBar(content: Text('Data restored successfully.')),
+        );
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Restore failed: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restore failed: $e')));
       }
     }
   }

@@ -119,7 +119,7 @@ class _TeacherDetailsScreenState extends State<TeacherDetailsScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12.0),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceVariant.withOpacity(0.5),
+                  color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
                   borderRadius: BorderRadius.circular(8.0),
                 ),
                 child: Text(

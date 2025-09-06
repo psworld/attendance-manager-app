@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../models/attendance_record.dart';
 import '../../models/subject.dart';
-import '../../models/teacher.dart';
 import '../../providers/subject_provider.dart';
 import '../../providers/teacher_provider.dart';
 import '../widgets/edit_attendance_record_dialog.dart';
@@ -31,7 +30,8 @@ class RecordDetailsScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Delete Record?'),
         content: const Text(
-            'Are you sure you want to delete this record? This will update your attendance percentage.'),
+          'Are you sure you want to delete this record? This will update your attendance percentage.',
+        ),
         actions: [
           TextButton(
             child: const Text('Cancel'),
@@ -92,8 +92,10 @@ class RecordDetailsScreen extends StatelessWidget {
                 color: isAttended ? Colors.green : Colors.red,
                 size: 32,
               ),
-              title: Text(subject.name,
-                  style: Theme.of(context).textTheme.headlineSmall),
+              title: Text(
+                subject.name,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
               subtitle: Text(isAttended ? 'Attended' : 'Missed'),
             ),
           ),
@@ -102,20 +104,33 @@ class RecordDetailsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _DetailRow(icon: Icons.calendar_today, title: 'Date',
-                    value: DateFormat.yMMMEd().format(record.timestamp)),
-                _DetailRow(icon: Icons.access_time, title: 'Time',
-                    value: DateFormat.jm().format(record.timestamp)),
-                 if (teacher != null)
-                  _DetailRow(icon: Icons.person_outline, title: 'Teacher', 
-                      value: teacher.name),
-                if (record.modality != null && record.modality!.isNotEmpty)
-                  _DetailRow(icon: Icons.school_outlined, title: 'Modality', 
-                      value: record.modality!),
                 _DetailRow(
-                    icon: Icons.format_list_numbered,
-                    title: 'Class Count',
-                    value: record.classCount.toString()),
+                  icon: Icons.calendar_today,
+                  title: 'Date',
+                  value: DateFormat.yMMMEd().format(record.timestamp),
+                ),
+                _DetailRow(
+                  icon: Icons.access_time,
+                  title: 'Time',
+                  value: DateFormat.jm().format(record.timestamp),
+                ),
+                if (teacher != null)
+                  _DetailRow(
+                    icon: Icons.person_outline,
+                    title: 'Teacher',
+                    value: teacher.name,
+                  ),
+                if (record.modality != null && record.modality!.isNotEmpty)
+                  _DetailRow(
+                    icon: Icons.school_outlined,
+                    title: 'Modality',
+                    value: record.modality!,
+                  ),
+                _DetailRow(
+                  icon: Icons.format_list_numbered,
+                  title: 'Class Count',
+                  value: record.classCount.toString(),
+                ),
               ],
             ),
           ),
@@ -144,10 +159,7 @@ class _DetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: child,
-      ),
+      child: Padding(padding: const EdgeInsets.all(16.0), child: child),
     );
   }
 }
@@ -158,11 +170,12 @@ class _DetailRow extends StatelessWidget {
   final String value;
   final bool isBlock;
 
-  const _DetailRow(
-      {required this.icon,
-      required this.title,
-      required this.value,
-      this.isBlock = false});
+  const _DetailRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    this.isBlock = false,
+  });
 
   @override
   Widget build(BuildContext context) {
