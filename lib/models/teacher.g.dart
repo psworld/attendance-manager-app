@@ -11,6 +11,8 @@ Teacher _$TeacherFromJson(Map<String, dynamic> json) => Teacher(
   name: json['name'] as String,
   departmentId: (json['departmentId'] as num).toInt(),
   imagePath: json['imagePath'] as String?,
+  designation: json['designation'] as String?,
+  remarks: json['remarks'] as String?,
 );
 
 Map<String, dynamic> _$TeacherToJson(Teacher instance) => <String, dynamic>{
@@ -18,4 +20,6 @@ Map<String, dynamic> _$TeacherToJson(Teacher instance) => <String, dynamic>{
   'name': instance.name,
   'departmentId': instance.departmentId,
   'imagePath': instance.imagePath,
+  'designation': instance.designation,
+  'remarks': instance.remarks,
 };

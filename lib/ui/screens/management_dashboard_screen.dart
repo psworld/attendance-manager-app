@@ -1,13 +1,9 @@
 import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/schedule.dart';
-import 'package:attendance_manager_app/models/subject.dart';
-import 'package:attendance_manager_app/models/teacher.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
-import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
+import 'package:attendance_manager_app/ui/screens/department_details_screen.dart';
 import 'package:attendance_manager_app/ui/widgets/add_edit_department_dialog.dart';
-import 'package:attendance_manager_app/ui/widgets/add_edit_subject_dialog.dart';
-import 'package:attendance_manager_app/ui/widgets/add_edit_teacher_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -17,7 +13,7 @@ class ManagementDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Management Dashboard'),
@@ -25,8 +21,6 @@ class ManagementDashboardScreen extends StatelessWidget {
             isScrollable: true,
             tabs: [
               Tab(icon: Icon(Icons.business), text: 'Departments'),
-              Tab(icon: Icon(Icons.person), text: 'Teachers'),
-              Tab(icon: Icon(Icons.class_), text: 'Subjects'),
               Tab(icon: Icon(Icons.schedule), text: 'Schedules'),
               Tab(icon: Icon(Icons.category), text: 'Modalities'),
             ],
@@ -35,8 +29,6 @@ class ManagementDashboardScreen extends StatelessWidget {
         body: const TabBarView(
           children: [
             _DepartmentsManagementTab(),
-            _TeachersManagementTab(),
-            _SubjectsManagementTab(),
             _SchedulesManagementTab(),
             _ModalitiesManagementTab(),
           ],
@@ -87,166 +79,46 @@ class _DepartmentsManagementTab extends StatelessWidget {
           final department = departments[index];
           return ListTile(
             title: Text(department.name),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => showDialog(
-                    context: context,
-                    builder: (_) => AddEditDepartmentDialog(department: department),
-                  ),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DepartmentDetailsScreen(department: department),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () => _confirmDelete(context, department),
+              );
+            },
+            onLongPress: () {
+              showModalBottomSheet(
+                context: context,
+                builder: (ctx) => Wrap(
+                  children: <Widget>[
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: const Text('Edit'),
+                      onTap: () {
+                        Navigator.pop(ctx); // Dismiss bottom sheet
+                        showDialog(
+                          context: context,
+                          builder: (_) => AddEditDepartmentDialog(department: department),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.delete_outline),
+                      title: const Text('Delete'),
+                      onTap: () {
+                        Navigator.pop(ctx); // Dismiss bottom sheet
+                        _confirmDelete(context, department);
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => showDialog(context: context, builder: (_) => const AddEditDepartmentDialog()),
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-}
-
-//############################################################################
-// Teachers Tab
-//############################################################################
-class _TeachersManagementTab extends StatelessWidget {
-  const _TeachersManagementTab();
-
-  void _confirmDelete(BuildContext context, Teacher teacher) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Teacher?'),
-        content: Text(
-            'Are you sure you want to delete "${teacher.name}"? Their records will be kept but unassigned from this teacher.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && context.mounted) {
-      await context.read<TeacherProvider>().deleteTeacher(teacher.id!); 
-    }
-  }
-
-
-  @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<TeacherProvider>();
-    final teachers = provider.teachers;
-
-    return Scaffold(
-      body: ListView.builder(
-        itemCount: teachers.length,
-        itemBuilder: (context, index) {
-          final teacher = teachers[index];
-          return ListTile(
-            title: Text(teacher.name),
-            subtitle: Text(teacher.departmentName ?? 'No Department'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => showDialog(
-                    context: context,
-                    builder: (_) => AddEditTeacherDialog(teacher: teacher),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () => _confirmDelete(context, teacher),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-       floatingActionButton: FloatingActionButton(
-        onPressed: () => showDialog(context: context, builder: (_) => const AddEditTeacherDialog()),
-        child: const Icon(Icons.person_add),
-      ),
-    );
-  }
-}
-
-//############################################################################
-// Subjects Tab
-//############################################################################
-class _SubjectsManagementTab extends StatelessWidget {
-  const _SubjectsManagementTab();
-
-  void _confirmDelete(BuildContext context, Subject subject) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Subject?'),
-        content: Text(
-            'Are you sure you want to delete "${subject.name}"? This will also delete all associated attendance records and schedule entries. This action cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && context.mounted) {
-      await context.read<SubjectProvider>().deleteSubject(subject.id!); 
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final subjectProvider = context.watch<SubjectProvider>();
-    final teacherProvider = context.watch<TeacherProvider>();
-    final subjects = subjectProvider.subjects;
-
-    return Scaffold(
-      body: ListView.builder(
-        itemCount: subjects.length,
-        itemBuilder: (context, index) {
-          final subject = subjects[index];
-          return ListTile(
-            title: Text(subject.name),
-            subtitle: Text(teacherProvider.getDepartmentName(subject.departmentId) ?? 'Unknown Dept'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => showModalBottomSheet(
-                      context: context, isScrollControlled: true, builder: (_) => AddEditSubjectDialog(subject: subject)),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () => _confirmDelete(context, subject),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () =>
-            showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => const AddEditSubjectDialog()),
         child: const Icon(Icons.add),
       ),
     );

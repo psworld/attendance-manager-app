@@ -80,6 +80,10 @@ class SubjectProvider extends ChangeNotifier {
     return await _dbHelper.getRecordsForSubject(subjectId);
   }
 
+  Future<List<Subject>> getSubjectsForDepartment(int departmentId) async {
+    return await _dbHelper.getSubjectsForDepartment(departmentId);
+  }
+
   Future<void> deleteRecord(AttendanceRecord record) async {
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
     subject.totalClasses -= record.classCount;

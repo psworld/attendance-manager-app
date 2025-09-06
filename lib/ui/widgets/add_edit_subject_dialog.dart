@@ -7,8 +7,9 @@ import '../../providers/subject_provider.dart';
 
 class AddEditSubjectDialog extends StatefulWidget {
   final Subject? subject;
+  final int? initialDepartmentId;
 
-  const AddEditSubjectDialog({super.key, this.subject});
+  const AddEditSubjectDialog({super.key, this.subject, this.initialDepartmentId});
 
   @override
   State<AddEditSubjectDialog> createState() => _AddEditSubjectDialogState();
@@ -25,8 +26,9 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
   void initState() {
     super.initState();
     _subjectName = widget.subject?.name ?? '';
-    _departmentId = widget.subject?.departmentId;
-    _requiredPercentage = widget.subject?.requiredPercentage.toDouble() ?? 75.0;
+    _departmentId = widget.subject?.departmentId ?? widget.initialDepartmentId;
+    _requiredPercentage =
+        widget.subject?.requiredPercentage.toDouble() ?? 75.0;
     _nameController = TextEditingController(text: _subjectName);
   }
 
@@ -60,7 +62,8 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
     final departments = context.watch<TeacherProvider>().departments;
     return SingleChildScrollView(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
         child: Form(
           key: _formKey,
           child: Column(
@@ -88,9 +91,13 @@ class _AddEditSubjectDialogState extends State<AddEditSubjectDialog> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
-                initialValue: _departmentId,
-                decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-                items: departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+                value: _departmentId,
+                decoration: const InputDecoration(
+                    labelText: 'Department', border: OutlineInputBorder()),
+                items: departments
+                    .map((Department d) =>
+                        DropdownMenuItem(value: d.id, child: Text(d.name)))
+                    .toList(),
                 onChanged: (value) => setState(() => _departmentId = value),
                 validator: (v) => v == null ? 'Please select a department' : null,
               ),

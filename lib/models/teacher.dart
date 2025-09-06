@@ -8,6 +8,8 @@ class Teacher {
   String name;
   int departmentId;
   String? imagePath;
+  String? designation;
+  String? remarks;
 
   // This is not stored in DB, but used for UI.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -19,6 +21,8 @@ class Teacher {
     required this.departmentId,
     this.imagePath,
     this.departmentName,
+    this.designation,
+    this.remarks,
   });
 
   factory Teacher.fromMap(Map<String, dynamic> map) {
@@ -27,6 +31,8 @@ class Teacher {
       name: map['name'],
       departmentId: map['departmentId'],
       imagePath: map['imagePath'],
+      designation: map['designation'],
+      remarks: map['remarks'],
     );
   }
 
@@ -36,6 +42,8 @@ class Teacher {
       'name': name,
       'departmentId': departmentId,
       'imagePath': imagePath,
+      'designation': designation,
+      'remarks': remarks,
     };
   }
 

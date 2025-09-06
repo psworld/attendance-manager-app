@@ -59,6 +59,17 @@ class TeacherProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<Teacher>> getTeachersForDepartment(int departmentId) async {
+    final teachersData = await _dbHelper.getTeachersForDepartment(departmentId);
+    // We can get the department name from the existing list of departments
+    final departmentName = getDepartmentName(departmentId) ?? 'Unknown';
+
+    return teachersData.map((teacher) {
+      teacher.departmentName = departmentName;
+      return teacher;
+    }).toList();
+  }
+
   Future<void> addTeacher(Teacher teacher) async {
     await _dbHelper.insertTeacher(teacher);
     await fetchTeachers();

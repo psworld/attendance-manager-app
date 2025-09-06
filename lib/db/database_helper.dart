@@ -11,7 +11,7 @@ import '../models/teacher.dart';
 
 class DatabaseHelper {
   static const _databaseName = "Attendance.db";
-  static const _databaseVersion = 8; // Incremented version
+  static const _databaseVersion = 9; // Incremented version
 
   static const tableSubjects = 'subjects';
   static const tableRecords = 'records';
@@ -66,6 +66,8 @@ class DatabaseHelper {
             name TEXT NOT NULL,
             departmentId INTEGER NOT NULL,
             imagePath TEXT,
+            designation TEXT,
+            remarks TEXT,
             FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
           )
           ''');
@@ -195,6 +197,10 @@ class DatabaseHelper {
         await db.insert(tableSchedules, {'name': 'Default Schedule'});
       }
     }
+    if (oldVersion < 9) {
+        await db.execute('ALTER TABLE $tableTeachers ADD COLUMN designation TEXT');
+        await db.execute('ALTER TABLE $tableTeachers ADD COLUMN remarks TEXT');
+    }
   }
 
   // Subject CRUD
@@ -206,6 +212,12 @@ class DatabaseHelper {
   Future<List<Subject>> getAllSubjects() async {
     Database db = await instance.database;
     final res = await db.query(tableSubjects, orderBy: 'name ASC');
+    return res.isNotEmpty ? res.map((c) => Subject.fromMap(c)).toList() : [];
+  }
+
+  Future<List<Subject>> getSubjectsForDepartment(int departmentId) async {
+    Database db = await instance.database;
+    final res = await db.query(tableSubjects, where: 'departmentId = ?', whereArgs: [departmentId], orderBy: 'name ASC');
     return res.isNotEmpty ? res.map((c) => Subject.fromMap(c)).toList() : [];
   }
 
@@ -281,6 +293,12 @@ class DatabaseHelper {
   Future<List<Teacher>> getAllTeachers() async {
     Database db = await instance.database;
     final res = await db.query(tableTeachers, orderBy: 'name ASC');
+    return res.isNotEmpty ? res.map((c) => Teacher.fromMap(c)).toList() : [];
+  }
+
+  Future<List<Teacher>> getTeachersForDepartment(int departmentId) async {
+    Database db = await instance.database;
+    final res = await db.query(tableTeachers, where: 'departmentId = ?', whereArgs: [departmentId], orderBy: 'name ASC');
     return res.isNotEmpty ? res.map((c) => Teacher.fromMap(c)).toList() : [];
   }
 
