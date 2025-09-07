@@ -27,6 +27,17 @@ class Subject {
     return (attendedClasses / totalClasses) * 100;
   }
 
+  int get classesToAttendToMeetGoal {
+    if (currentPercentage >= requiredPercentage) {
+      return 0;
+    }
+    // Formula: x >= (RT - 100A) / (100 - R)
+    final numerator = (requiredPercentage * totalClasses) - (100 * attendedClasses);
+    final denominator = 100 - requiredPercentage;
+    if (denominator <= 0) return 999; // Avoid division by zero or if req is 100%
+    return (numerator / denominator).ceil();
+  }
+
   factory Subject.fromMap(Map<String, dynamic> map) {
     return Subject(
       id: map['id'],

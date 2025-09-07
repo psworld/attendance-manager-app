@@ -1,14 +1,11 @@
-import 'dart:collection';
-
-import 'package:attendance_manager_app/ui/widgets/edit_attendance_record_dialog.dart';
+import 'package:attendance_manager_app/providers/teacher_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:table_calendar/table_calendar.dart';
 import '../../models/attendance_record.dart';
 import '../../models/subject.dart';
 import '../../providers/subject_provider.dart';
-import '../../providers/teacher_provider.dart';
+import 'record_details_screen.dart';
 
 class RecordBrowserScreen extends StatefulWidget {
   final Subject subject;
@@ -20,59 +17,76 @@ class RecordBrowserScreen extends StatefulWidget {
 }
 
 class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
-  late Future<List<AttendanceRecord>> _recordsFuture;
-  LinkedHashMap<DateTime, List<AttendanceRecord>> _events = LinkedHashMap();
-
-  List<AttendanceRecord> _selectedRecords = [];
-  DateTime _focusedDay = DateTime.now();
-  DateTime? _selectedDay;
+  late Future<List<AttendanceRecord>> _allRecordsFuture;
+  List<AttendanceRecord> _allRecords = [];
+  List<AttendanceRecord> _filteredRecords = [];
+  DateTimeRange? _selectedDateRange;
+  String? _selectedModality;
+  Set<String> _availableModalities = {};
 
   @override
   void initState() {
     super.initState();
-    _recordsFuture = _loadRecords();
-    _selectedDay = _focusedDay;
+    _allRecordsFuture = _loadRecords();
   }
 
   Future<List<AttendanceRecord>> _loadRecords() {
-    final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
-    return subjectProvider.getRecordsForSubject(widget.subject.id!);
+    return Provider.of<SubjectProvider>(context, listen: false)
+        .getRecordsForSubject(widget.subject.id!);
   }
 
-  void _refreshRecords() {
+  void _extractModalities() {
+    final modalities = <String>{};
+    for (var record in _allRecords) {
+      if (record.modality != null && record.modality!.isNotEmpty) {
+        modalities.add(record.modality!);
+      }
+    }
+    _availableModalities = modalities;
+  }
+
+  void _applyFilter() {
+    if (!mounted) return;
     setState(() {
-      _recordsFuture = _loadRecords();
+      List<AttendanceRecord> tempRecords = List.from(_allRecords);
+
+      // Filter by date range
+      if (_selectedDateRange != null) {
+        final start = _selectedDateRange!.start;
+        final end = _selectedDateRange!.end;
+        tempRecords = tempRecords.where((record) {
+          final recordDate = DateTime(record.timestamp.year,
+              record.timestamp.month, record.timestamp.day);
+          return !recordDate.isBefore(start) && !recordDate.isAfter(end);
+        }).toList();
+      }
+
+      // Filter by modality
+      if (_selectedModality != null) {
+        tempRecords = tempRecords
+            .where((record) => record.modality == _selectedModality)
+            .toList();
+      }
+
+      _filteredRecords = tempRecords;
     });
   }
 
-  LinkedHashMap<DateTime, List<AttendanceRecord>> _groupRecordsByDay(
-      List<AttendanceRecord> records) {
-    final data = LinkedHashMap<DateTime, List<AttendanceRecord>>(
-      equals: isSameDay,
-      hashCode: (key) => key.day * 1000000 + key.month * 10000 + key.year,
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(now.year - 5, now.month, now.day);
+    final lastDate = now;
+
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      initialDateRange: _selectedDateRange,
     );
 
-    for (var record in records) {
-      final date = DateTime.utc(record.timestamp.year, record.timestamp.month, record.timestamp.day);
-      if (data[date] == null) {
-        data[date] = [];
-      }
-      data[date]!.add(record);
-    }
-    return data;
-  }
-
-  List<AttendanceRecord> _getRecordsForDay(DateTime day) {
-    return _events[DateTime.utc(day.year, day.month, day.day)] ?? [];
-  }
-
-  void _onDaySelected(DateTime selectedDay, DateTime focusedDay) {
-    if (!isSameDay(_selectedDay, selectedDay)) {
-      setState(() {
-        _selectedDay = selectedDay;
-        _focusedDay = focusedDay;
-        _selectedRecords = _getRecordsForDay(selectedDay);
-      });
+    if (picked != null) {
+      _selectedDateRange = picked;
+      _applyFilter();
     }
   }
 
@@ -81,9 +95,16 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('${widget.subject.name} History'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.filter_list),
+            onPressed: _pickDateRange,
+            tooltip: 'Filter by date',
+          ),
+        ],
       ),
       body: FutureBuilder<List<AttendanceRecord>>(
-        future: _recordsFuture,
+        future: _allRecordsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -95,38 +116,19 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
             return const Center(child: Text('No attendance records yet.'));
           }
 
-          _events = _groupRecordsByDay(snapshot.data!);
-          if (_selectedDay != null) {
-            _selectedRecords = _getRecordsForDay(_selectedDay!);
+          if (_allRecords.isEmpty) {
+            _allRecords = snapshot.data!;
+            _filteredRecords = List.from(_allRecords);
+            _extractModalities();
           }
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TableCalendar<AttendanceRecord>(
-                firstDay: DateTime.utc(2020, 1, 1),
-                lastDay: DateTime.utc(2030, 12, 31),
-                focusedDay: _focusedDay,
-                selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-                onDaySelected: _onDaySelected,
-                eventLoader: _getRecordsForDay,
-                calendarStyle: const CalendarStyle(
-                  todayDecoration: BoxDecoration(
-                    color: Colors.deepPurpleAccent,
-                    shape: BoxShape.circle,
-                  ),
-                  selectedDecoration: BoxDecoration(
-                    color: Colors.deepPurple,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                onPageChanged: (focusedDay) {
-                  _focusedDay = focusedDay;
-                },
-              ),
-              const SizedBox(height: 8.0),
+              _buildFilterChips(),
               Expanded(
-                child: _selectedRecords.isEmpty
-                    ? const Center(child: Text('No records for this day.'))
+                child: _filteredRecords.isEmpty
+                    ? const Center(child: Text('No records match your filters.'))
                     : _buildRecordList(),
               ),
             ],
@@ -136,89 +138,93 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
     );
   }
 
+  Widget _buildFilterChips() {
+    if (_availableModalities.isEmpty && _selectedDateRange == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            if (_selectedDateRange != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Chip(
+                  label: Text(
+                    '${DateFormat.yMMMd().format(_selectedDateRange!.start)} - ${DateFormat.yMMMd().format(_selectedDateRange!.end)}',
+                  ),
+                  onDeleted: () {
+                    _selectedDateRange = null;
+                    _applyFilter();
+                  },
+                ),
+              ),
+            ..._availableModalities.map((modality) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                child: ChoiceChip(
+                  label: Text(modality),
+                  selected: _selectedModality == modality,
+                  onSelected: (selected) {
+                    setState(() {
+                      _selectedModality = selected ? modality : null;
+                      _applyFilter();
+                    });
+                  },
+                ),
+              );
+            }).toList(),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildRecordList() {
-    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
+    final teacherProvider = context.read<TeacherProvider>();
 
     return ListView.builder(
-      itemCount: _selectedRecords.length,
+      padding: const EdgeInsets.only(top: 4),
+      itemCount: _filteredRecords.length,
       itemBuilder: (context, index) {
-        final record = _selectedRecords[index];
+        final record = _filteredRecords[index];
         final isAttended = record.status == AttendanceStatus.attended;
         final teacher = record.teacherId != null
             ? teacherProvider.getTeacherById(record.teacherId!)
             : null;
-        final classCountText = record.classCount > 1 ? ' (${record.classCount} classes)' : '';
 
-        return ListTile(
-          leading: Icon(
-            isAttended ? Icons.check_circle : Icons.cancel,
-            color: isAttended ? Colors.green : Colors.red,
+        return Card(
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: ListTile(
+            leading: Icon(
+              isAttended ? Icons.check_circle_outline : Icons.highlight_off,
+              color: isAttended ? Colors.green : Colors.red,
+              size: 32,
+            ),
+            title: Text(DateFormat.yMMMEd().format(record.timestamp)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(record.objective ?? 'No objective recorded'),
+                if (teacher != null) 
+                  Text('Teacher: ${teacher.name}', style: const TextStyle(fontStyle: FontStyle.italic)),
+              ],
+            ),
+            isThreeLine: teacher != null,
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => RecordDetailsScreen(record: record),
+                ),
+              );
+            },
           ),
-          title: Text('${isAttended ? 'Attended' : 'Missed'}$classCountText'),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(DateFormat.jm().format(record.timestamp)),
-              if (teacher != null) Text('Teacher: ${teacher.name}'),
-              if (record.modality != null && record.modality!.isNotEmpty)
-                Text('Modality: ${record.modality}'),
-              if (record.remark != null && record.remark!.isNotEmpty)
-                Text('Note: ${record.remark}', overflow: TextOverflow.ellipsis),
-            ],
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () {
-                   showDialog(context: context, builder: (_) => EditAttendanceRecordDialog(record: record))
-                   .then((_) => _refreshRecords());
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _confirmDelete(context, record),
-              ),
-            ],
-          ),
-          isThreeLine: true,
         );
       },
     );
-  }
-
-  void _confirmDelete(BuildContext context, AttendanceRecord record) async {
-    final provider = Provider.of<SubjectProvider>(context, listen: false);
-    final navigator = Navigator.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Record?'),
-        content: const Text(
-            'Are you sure you want to delete this record? This will update your attendance percentage.'),
-        actions: [
-          TextButton(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await provider.deleteRecord(record);
-      if (mounted) {
-        _refreshRecords();
-        if ((await _recordsFuture).isEmpty) {
-          navigator.pop();
-        }
-      }
-    }
   }
 }
