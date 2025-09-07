@@ -12,7 +12,7 @@ import '../db/database_helper.dart';
 const String _activeSchedulePrefKey = 'active_schedule_id';
 
 class PlannerProvider extends ChangeNotifier {
-  final DatabaseHelper _dbHelper;
+  final DatabaseHelper? _dbHelper; // Now nullable
   final SubjectRepository _subjectRepository;
   final TeacherRepository _teacherRepository;
 
@@ -29,20 +29,33 @@ class PlannerProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   List<Schedule> get schedules => _schedules;
   int? get activeScheduleId => _activeScheduleId;
+  DatabaseHelper? get dbHelper => _dbHelper;
 
   PlannerProvider({
-    required DatabaseHelper dbHelper,
+    required DatabaseHelper? dbHelper,
     required SubjectRepository subjectRepository,
     required TeacherRepository teacherRepository,
   })  : _dbHelper = dbHelper,
         _subjectRepository = subjectRepository,
         _teacherRepository = teacherRepository {
-    _initialize();
+    if (_dbHelper != null) {
+      _initialize();
+    }
+  }
+
+  void clearData() {
+    _upcomingClasses = [];
+    _timetable = [];
+    _schedules = [];
+    _activeScheduleId = null;
+    _loadedDays = 0;
+    notifyListeners();
   }
 
   Future<void> _initialize() async {
+    if (_dbHelper == null) return;
     final prefsFuture = SharedPreferences.getInstance();
-    final schedulesFuture = _dbHelper.getAllSchedules();
+    final schedulesFuture = _dbHelper!.getAllSchedules();
 
     final prefs = await prefsFuture;
     _schedules = await schedulesFuture;
@@ -50,11 +63,9 @@ class PlannerProvider extends ChangeNotifier {
     if (_schedules.isNotEmpty) {
       final savedId = prefs.getInt(_activeSchedulePrefKey);
 
-      // Check if the saved ID is valid (exists in the current list of schedules)
       if (savedId != null && _schedules.any((s) => s.id == savedId)) {
         _activeScheduleId = savedId;
       } else {
-        // Fallback to the first schedule if no valid ID is saved
         _activeScheduleId = _schedules.first.id;
       }
       await loadInitialSchedule();
@@ -64,46 +75,47 @@ class PlannerProvider extends ChangeNotifier {
   }
 
   Future<void> setActiveSchedule(int scheduleId) async {
-    if (_activeScheduleId == scheduleId) return;
+    if (_activeScheduleId == scheduleId || _dbHelper == null) return;
 
     _activeScheduleId = scheduleId;
 
-    // Save the new ID to persistent storage
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_activeSchedulePrefKey, scheduleId);
 
-    await loadInitialSchedule(); // Reload schedule for the new active one
+    await loadInitialSchedule();
     notifyListeners();
   }
 
   Future<void> fetchSchedules() async {
-    _schedules = await _dbHelper.getAllSchedules();
+    if (_dbHelper == null) return;
+    _schedules = await _dbHelper!.getAllSchedules();
     notifyListeners();
   }
 
   Future<void> addSchedule(String name) async {
+    if (_dbHelper == null) return;
     final newSchedule = Schedule(name: name);
-    final id = await _dbHelper.insertSchedule(newSchedule);
+    final id = await _dbHelper!.insertSchedule(newSchedule);
     await fetchSchedules();
     await setActiveSchedule(id);
   }
 
   Future<void> updateSchedule(Schedule schedule) async {
-    await _dbHelper.updateSchedule(schedule);
+    if (_dbHelper == null) return;
+    await _dbHelper!.updateSchedule(schedule);
     await fetchSchedules();
   }
 
   Future<void> deleteSchedule(int id) async {
+    if (_dbHelper == null) return;
     final wasActive = _activeScheduleId == id;
-    await _dbHelper.deleteSchedule(id);
+    await _dbHelper!.deleteSchedule(id);
     await fetchSchedules();
 
     if (wasActive) {
       if (_schedules.isNotEmpty) {
-        // The active schedule was deleted, so set the first as new active
         await setActiveSchedule(_schedules.first.id!);
       } else {
-        // The last schedule was deleted
         _activeScheduleId = null;
         _upcomingClasses = [];
         _timetable = [];
@@ -115,26 +127,26 @@ class PlannerProvider extends ChangeNotifier {
   }
 
   Future<void> fetchTimetable() async {
-    if (_activeScheduleId == null) return;
-    _timetable = await _dbHelper.getAllTimetableEntries(_activeScheduleId!);
+    if (_activeScheduleId == null || _dbHelper == null) return;
+    _timetable = await _dbHelper!.getAllTimetableEntries(_activeScheduleId!);
     notifyListeners();
   }
 
   Future<void> loadInitialSchedule() async {
-    if (_activeScheduleId == null) {
-       _upcomingClasses = [];
-       _timetable = [];
-       notifyListeners();
-       return;
+    if (_activeScheduleId == null || _dbHelper == null) {
+      _upcomingClasses = [];
+      _timetable = [];
+      notifyListeners();
+      return;
     }
     _loadedDays = 0;
     _upcomingClasses = [];
     await fetchTimetable();
-    await loadNextDays(3); // Load initial 3 days
+    await loadNextDays(3);
   }
 
   Future<void> loadNextDays(int days) async {
-    if (_isLoading || _activeScheduleId == null) return;
+    if (_isLoading || _activeScheduleId == null || _dbHelper == null) return;
 
     _isLoading = true;
     notifyListeners();
@@ -156,20 +168,20 @@ class PlannerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<ScheduledClassView>> _getCombinedScheduleForDate(DateTime date) async {
-    if (_activeScheduleId == null) return [];
+  Future<List<ScheduledClassView>> _getCombinedScheduleForDate(
+      DateTime date) async {
+    if (_activeScheduleId == null || _dbHelper == null) return [];
 
-    // 1. Get all subjects and teachers for easy lookup using repositories
     final allSubjects = await _subjectRepository.getAllSubjects();
     final allTeachers = await _teacherRepository.getAllTeachers();
     final subjectMap = {for (var s in allSubjects) s.id: s};
     final teacherMap = {for (var t in allTeachers) t.id: t};
 
-    // 2. Get recurring classes for the day of the week
-    final recurringEntries = await _dbHelper.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
+    final recurringEntries =
+        await _dbHelper!.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
 
-    // 3. Get exceptions for this specific date
-    final exceptions = await _dbHelper.getScheduleExceptionsForDateRange(date, date, _activeScheduleId!);
+    final exceptions = await _dbHelper!
+        .getScheduleExceptionsForDateRange(date, date, _activeScheduleId!);
     final cancelledIds = exceptions
         .where((e) => e.status == ExceptionStatus.cancelled)
         .map((e) => e.timetableId)
@@ -177,7 +189,6 @@ class PlannerProvider extends ChangeNotifier {
 
     final schedule = <ScheduledClassView>[];
 
-    // 4. Process recurring entries, skipping cancelled ones
     for (final entry in recurringEntries) {
       if (cancelledIds.contains(entry.id)) continue;
 
@@ -195,7 +206,6 @@ class PlannerProvider extends ChangeNotifier {
       }
     }
 
-    // 5. Process added one-off entries
     for (final exception in exceptions) {
       if (exception.status == ExceptionStatus.added &&
           exception.subjectId != null &&
@@ -216,27 +226,32 @@ class PlannerProvider extends ChangeNotifier {
   }
 
   Future<void> addTimetableEntry(TimetableEntry entry) async {
-    await _dbHelper.insertTimetableEntry(entry);
-    await loadInitialSchedule(); // Refresh schedule
+    if (_dbHelper == null) return;
+    await _dbHelper!.insertTimetableEntry(entry);
+    await loadInitialSchedule();
   }
 
   Future<void> updateTimetableEntry(TimetableEntry entry) async {
-    await _dbHelper.updateTimetableEntry(entry);
+    if (_dbHelper == null) return;
+    await _dbHelper!.updateTimetableEntry(entry);
     await loadInitialSchedule();
   }
 
   Future<void> deleteTimetableEntry(int id) async {
-    await _dbHelper.deleteTimetableEntry(id);
+    if (_dbHelper == null) return;
+    await _dbHelper!.deleteTimetableEntry(id);
     await loadInitialSchedule();
   }
 
   Future<void> addScheduleException(ScheduleException exception) async {
-    await _dbHelper.insertScheduleException(exception);
-    await loadInitialSchedule(); // Refresh schedule
+    if (_dbHelper == null) return;
+    await _dbHelper!.insertScheduleException(exception);
+    await loadInitialSchedule();
   }
 
   Future<void> deleteScheduleException(int id) async {
-    await _dbHelper.deleteScheduleException(id);
+    if (_dbHelper == null) return;
+    await _dbHelper!.deleteScheduleException(id);
     await loadInitialSchedule();
   }
 }

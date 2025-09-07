@@ -1,4 +1,5 @@
 import 'package:attendance_manager_app/ui/screens/home_screen.dart';
+import 'package:attendance_manager_app/ui/screens/profile_screen.dart';
 import 'package:attendance_manager_app/ui/screens/schedule_screen.dart';
 import 'package:attendance_manager_app/ui/screens/subjects_screen.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,12 @@ class _MainScreenState extends State<MainScreen> {
     ScheduleScreen(),
   ];
 
+  static const List<String> _titles = <String>[
+    'Home',
+    'Subjects',
+    'Schedule',
+  ];
+
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;
@@ -28,6 +35,20 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: Text(_titles[_selectedIndex]),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'Profile',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
+        ],
+      ),
       body: IndexedStack(
         index: _selectedIndex,
         children: _pages,

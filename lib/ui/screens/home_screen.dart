@@ -3,9 +3,12 @@ import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/scheduled_class_view.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
+import 'package:attendance_manager_app/models/user.dart';
+import 'package:attendance_manager_app/providers/auth_provider.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
+import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.dart';
 import 'package:attendance_manager_app/ui/screens/record_details_screen.dart';
 import 'package:attendance_manager_app/ui/widgets/add_edit_schedule_dialog.dart';
 import 'package:attendance_manager_app/ui/widgets/edit_attendance_record_dialog.dart';
@@ -24,6 +27,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Data is now loaded via ProxyProviders, but we might want to refresh today's records
+    // specifically when this screen is shown.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SubjectProvider>().fetchTodaysRecords();
     });
@@ -31,8 +36,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
       body: RefreshIndicator(
         onRefresh: () async {
           final plannerProvider = context.read<PlannerProvider>();
@@ -41,11 +47,43 @@ class _HomeScreenState extends State<HomeScreen> {
           await subjectProvider.fetchTodaysRecords();
         },
         child: ListView(
-          padding: const EdgeInsets.all(8.0),
-          children: const [
-            _RecordedTodaySection(),
-            SizedBox(height: 16),
-            _UpcomingClassesSection(),
+          padding: const EdgeInsets.all(16.0),
+          children: [
+             if (user?.role == UserRole.admin)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16.0),
+                child: Card(
+                  color: Theme.of(context).colorScheme.surfaceVariant,
+                  child: ListTile(
+                    leading: const Icon(Icons.admin_panel_settings_outlined),
+                    title: const Text('Management Dashboard'),
+                    subtitle: const Text('Manage departments, schedules, etc.'),
+                    trailing: const Icon(Icons.arrow_forward_ios),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => MultiProvider(
+                            providers: [
+                              ChangeNotifierProvider.value(
+                                  value: context.read<AuthProvider>()),
+                              ChangeNotifierProvider.value(
+                                  value: context.read<SubjectProvider>()),
+                              ChangeNotifierProvider.value(
+                                  value: context.read<TeacherProvider>()),
+                              ChangeNotifierProvider.value(
+                                  value: context.read<PlannerProvider>()),
+                            ],
+                            child: const ManagementDashboardScreen(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            const _RecordedTodaySection(),
+            const SizedBox(height: 16),
+            const _UpcomingClassesSection(),
           ],
         ),
       ),
@@ -85,12 +123,12 @@ class _RecordedTodaySection extends StatelessWidget {
                     orElse: () => Subject(name: 'Unknown', departmentId: -1),
                   );
                   final teacherName = () {
-                    final t = teachers.firstWhere(
-                      (t) => t.id == record.teacherId,
-                      // removed const and supply required departmentId fallback
-                      orElse: () => Teacher(name: 'N/A', departmentId: -1),
-                    );
-                    return t.name ?? 'N/A';
+                    try {
+                       final t = teachers.firstWhere((t) => t.id == record.teacherId);
+                       return t.name;
+                    } catch (e) {
+                       return 'N/A';
+                    }
                   }();
 
                   return _RecordedTodayCard(
@@ -169,7 +207,7 @@ class _RecordedTodayCard extends StatelessWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed == true && context.mounted) {
       await context.read<SubjectProvider>().deleteRecord(record);
       if (navigator.canPop()) {
         navigator.pop();
@@ -207,7 +245,6 @@ class _RecordedTodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ts = record.timestamp;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -246,8 +283,7 @@ class _RecordedTodayCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text('Time: ${DateFormat.jm().format(record.timestamp)}'),
-              // if teacherName is non-null String
-              if (teacherName.isNotEmpty) Text('Teacher: $teacherName'),
+              if (teacherName != 'N/A') Text('Teacher: $teacherName'),
 
               if (record.modality != null)
                 Padding(
@@ -476,7 +512,6 @@ class _UpcomingClassCard extends StatelessWidget {
     );
   }
 
-  // New method to show quick info on tap
   void _showQuickInfo(BuildContext context) {
     final teacher = scheduledClass.teacher;
     final modality = scheduledClass.modality;

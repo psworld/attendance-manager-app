@@ -25,7 +25,15 @@ class TeacherProvider extends ChangeNotifier {
   })  : _departmentRepository = departmentRepository,
         _teacherRepository = teacherRepository,
         _modalityRepository = modalityRepository {
+    // Initial fetch is now triggered by the ProxyProvider update
     fetchAllData();
+  }
+
+  void clearData() {
+    _departments = [];
+    _teachers = [];
+    _modalitySuggestions = [];
+    notifyListeners();
   }
 
   Future<void> fetchAllData() async {
@@ -47,12 +55,12 @@ class TeacherProvider extends ChangeNotifier {
 
   Future<void> updateDepartment(Department department) async {
     await _departmentRepository.updateDepartment(department);
-    await fetchAllData(); // Refetch all because teacher department names might change
+    await fetchAllData();
   }
 
   Future<void> deleteDepartment(int id) async {
     await _departmentRepository.deleteDepartment(id);
-    await fetchAllData(); // Refetch all because teachers and subjects might be gone
+    await fetchAllData();
   }
 
   Future<void> fetchTeachers() async {
@@ -70,7 +78,8 @@ class TeacherProvider extends ChangeNotifier {
   }
 
   Future<List<Teacher>> getTeachersForDepartment(int departmentId) async {
-    final teachersData = await _teacherRepository.getTeachersForDepartment(departmentId);
+    final teachersData =
+        await _teacherRepository.getTeachersForDepartment(departmentId);
     final departmentName = getDepartmentName(departmentId) ?? 'Unknown';
 
     return teachersData.map((teacher) {
@@ -104,7 +113,7 @@ class TeacherProvider extends ChangeNotifier {
   }
 
   Teacher? getTeacherById(int teacherId) {
-     try {
+    try {
       return _teachers.firstWhere((t) => t.id == teacherId);
     } catch (e) {
       return null;

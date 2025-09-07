@@ -16,14 +16,15 @@ class TestDataService {
   final SubjectProvider subjectProvider;
   final TeacherProvider teacherProvider;
   final PlannerProvider plannerProvider;
+  final DatabaseHelper dbHelper;
 
-  TestDataService(this.subjectProvider, this.teacherProvider, this.plannerProvider);
+  TestDataService(this.subjectProvider, this.teacherProvider, this.plannerProvider, this.dbHelper);
 
   Future<void> generateAndInsertData() async {
     // Use providers to clear data, which correctly handles DB and state
     await subjectProvider.clearAllData();
 
-    final db = DatabaseHelper.instance;
+    final db = dbHelper;
     final random = Random();
 
     final scheduleId = await db.insertSchedule(Schedule(name: 'MBBS Phase 3 Sample'));

@@ -6,51 +6,67 @@ import '../models/subject.dart';
 
 class SubjectProvider extends ChangeNotifier {
   final SubjectRepository _subjectRepository;
-  final DatabaseHelper _dbHelper; // For local records
+  final DatabaseHelper? _dbHelper; // Now nullable
 
   List<Subject> _subjects = [];
-  List<AttendanceRecord> _todaysRecordsCache = []; // Cache for today's records view
+  List<AttendanceRecord> _todaysRecordsCache = [];
 
   List<Subject> get subjects => _subjects;
   List<AttendanceRecord> get todaysRecords => _todaysRecordsCache;
 
   SubjectProvider({
     required SubjectRepository subjectRepository,
-    required DatabaseHelper dbHelper,
-  })  : _subjectRepository = subjectRepository,
-        _dbHelper = dbHelper;
+    required DatabaseHelper? dbHelper,
+  }) : _subjectRepository = subjectRepository,
+       _dbHelper = dbHelper {
+    // Initial fetch is now triggered by the ProxyProvider update
+    if (_dbHelper != null) {
+      fetchSubjects();
+    }
+  }
+
+  void clearData() {
+    _subjects = [];
+    _todaysRecordsCache = [];
+    notifyListeners();
+  }
 
   Future<void> fetchSubjects() async {
+    if (_dbHelper == null) return;
     _subjects = await _subjectRepository.getAllSubjects();
     await fetchTodaysRecords();
     notifyListeners();
   }
 
   Future<void> fetchTodaysRecords() async {
+    if (_dbHelper == null) return;
     _todaysRecordsCache = await _dbHelper.getRecordsForDate(DateTime.now());
     notifyListeners();
   }
 
   Future<int> addSubject(Subject subject) async {
+    if (_dbHelper == null) throw Exception('Database not initialized');
     final id = await _subjectRepository.addSubject(subject);
     await fetchSubjects();
     return id;
   }
 
   Future<void> updateSubject(Subject subject) async {
+    if (_dbHelper == null) return;
     await _subjectRepository.updateSubject(subject);
     await fetchSubjects();
   }
 
   Future<void> deleteSubject(int subjectId) async {
+    if (_dbHelper == null) return;
     await _subjectRepository.deleteSubject(subjectId);
     await fetchSubjects();
   }
 
   Future<void> markAttendance(AttendanceRecord record) async {
+    if (_dbHelper == null) return;
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
 
-    // Update subject stats
     subject.totalClasses += record.classCount;
     if (record.status == AttendanceStatus.attended) {
       subject.attendedClasses += record.classCount;
@@ -58,41 +74,43 @@ class SubjectProvider extends ChangeNotifier {
 
     await _subjectRepository.updateSubject(subject);
     await _dbHelper.insertRecord(record);
-    await fetchSubjects(); // This will refresh subjects and today's records
+    await fetchSubjects();
   }
 
-  Future<void> updateRecord(AttendanceRecord oldRecord, AttendanceRecord newRecord) async {
+  Future<void> updateRecord(
+    AttendanceRecord oldRecord,
+    AttendanceRecord newRecord,
+  ) async {
+    if (_dbHelper == null) return;
     final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
 
-    // 1. Revert old stats
     subject.totalClasses -= oldRecord.classCount;
     if (oldRecord.status == AttendanceStatus.attended) {
       subject.attendedClasses -= oldRecord.classCount;
     }
 
-    // 2. Apply new stats
     subject.totalClasses += newRecord.classCount;
     if (newRecord.status == AttendanceStatus.attended) {
       subject.attendedClasses += newRecord.classCount;
     }
 
-    // 3. Update DB
     await _subjectRepository.updateSubject(subject);
     await _dbHelper.updateRecord(newRecord);
-
-    // 4. Refresh UI
     await fetchSubjects();
   }
 
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
+    if (_dbHelper == null) return [];
     return await _dbHelper.getRecordsForSubject(subjectId);
   }
 
   Future<List<Subject>> getSubjectsForDepartment(int departmentId) async {
+    if (_dbHelper == null) return [];
     return await _subjectRepository.getSubjectsForDepartment(departmentId);
   }
 
   Future<void> deleteRecord(AttendanceRecord record) async {
+    if (_dbHelper == null) return;
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
     subject.totalClasses -= record.classCount;
     if (record.status == AttendanceStatus.attended) {
@@ -104,9 +122,8 @@ class SubjectProvider extends ChangeNotifier {
   }
 
   Future<void> clearAllData() async {
+    if (_dbHelper == null) return;
     await _dbHelper.clearAllData();
-    _subjects = [];
-    _todaysRecordsCache = [];
-    notifyListeners();
+    clearData();
   }
 }

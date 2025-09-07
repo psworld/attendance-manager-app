@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/providers/auth_provider.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.dart';
 import 'package:flutter/material.dart';
@@ -35,9 +36,11 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
   }
 
   void _handleMenuSelection(_Menu item) {
+    final dbHelper = context.read<AuthProvider>().databaseHelper!;
     final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
     final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
-    final backupService = BackupService(subjectProvider, teacherProvider);
+    final plannerProvider = Provider.of<PlannerProvider>(context, listen: false);
+    final backupService = BackupService(subjectProvider, teacherProvider, dbHelper);
 
     switch (item) {
       case _Menu.dashboard:
@@ -84,6 +87,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
   }
 
   void _confirmGenerateData(BuildContext context) async {
+    final dbHelper = context.read<AuthProvider>().databaseHelper!;
     final subjectProvider = Provider.of<SubjectProvider>(context, listen: false);
     final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
     final plannerProvider = Provider.of<PlannerProvider>(context, listen: false);
@@ -109,7 +113,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
     );
     if (confirmed == true) {
       final testDataService =
-          TestDataService(subjectProvider, teacherProvider, plannerProvider);
+          TestDataService(subjectProvider, teacherProvider, plannerProvider, dbHelper);
       await testDataService.generateAndInsertData();
     }
   }

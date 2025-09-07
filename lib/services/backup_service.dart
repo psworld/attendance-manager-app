@@ -18,8 +18,9 @@ import '../providers/teacher_provider.dart';
 class BackupService {
   final SubjectProvider subjectProvider;
   final TeacherProvider teacherProvider;
+  final DatabaseHelper dbHelper;
 
-  BackupService(this.subjectProvider, this.teacherProvider);
+  BackupService(this.subjectProvider, this.teacherProvider, this.dbHelper);
 
   Future<void> backupData(BuildContext context) async {
     try {
@@ -51,7 +52,7 @@ class BackupService {
       final subjects = subjectProvider.subjects;
       final departments = teacherProvider.departments;
       final teachers = teacherProvider.teachers;
-      final allRecords = await DatabaseHelper.instance.getAllRecordsAsMaps();
+      final allRecords = await dbHelper.getAllRecordsAsMaps();
 
       final backupData = {
         'subjects': subjects.map((s) => s.toJson()).toList(),
@@ -150,7 +151,6 @@ class BackupService {
       }
 
       // Restore records with updated foreign keys
-      final localDb = DatabaseHelper.instance;
       final List<AttendanceRecord> records = (data['records'] as List)
           .map((r) => AttendanceRecord.fromMap(r))
           .toList();
@@ -160,7 +160,7 @@ class BackupService {
         if (record.teacherId != null) {
           record.teacherId = teacherIdMap[record.teacherId];
         }
-        await localDb.insertRecord(record);
+        await dbHelper.insertRecord(record);
       }
 
       // Refresh providers with new data

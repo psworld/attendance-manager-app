@@ -1,6 +1,7 @@
 import 'package:attendance_manager_app/db/database_helper.dart';
 import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/schedule.dart';
+import 'package:attendance_manager_app/providers/auth_provider.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
 import 'package:attendance_manager_app/services/cloud_schedule_service.dart';
@@ -340,9 +341,19 @@ class _CloudSchedulesViewState extends State<_CloudSchedulesView> {
 
     if (confirmed != true || !mounted) return;
 
+    final dbHelper = context.read<AuthProvider>().databaseHelper;
+    if (dbHelper == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Database not available. Please login again.')),
+        );
+      }
+      return;
+    }
+
     try {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Downloading...')));
-      await DatabaseHelper.instance.copyCloudSchedule(template);
+      await dbHelper.copyCloudSchedule(template);
       await context.read<PlannerProvider>().fetchSchedules();
       if (!mounted) return;
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
