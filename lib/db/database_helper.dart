@@ -10,7 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/attendance_record.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 11;
+  static const _databaseVersion = 12;
 
   // Table names
   static const tableSubjects = 'subjects';
@@ -70,7 +70,8 @@ class DatabaseHelper {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 11) {
+    // This is a destructive migration. For a production app, you would use ALTER TABLE statements.
+    if (oldVersion < 12) {
         await _dropAllTables(db);
         await _createAllTables(db);
     } else {
@@ -145,6 +146,9 @@ class DatabaseHelper {
         teacherId INTEGER,
         modality TEXT,
         classCount INTEGER NOT NULL DEFAULT 1,
+        objective TEXT,
+        startTime TEXT,
+        endTime TEXT,
         FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
         FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
       )

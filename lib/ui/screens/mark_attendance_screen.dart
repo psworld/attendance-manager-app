@@ -10,11 +10,15 @@ import '../widgets/add_edit_teacher_dialog.dart';
 class MarkAttendanceScreen extends StatefulWidget {
   final Subject subject;
   final AttendanceStatus status;
+  final String? startTime;
+  final String? endTime;
 
   const MarkAttendanceScreen({
     super.key,
     required this.subject,
     required this.status,
+    this.startTime,
+    this.endTime,
   });
 
   @override
@@ -23,6 +27,7 @@ class MarkAttendanceScreen extends StatefulWidget {
 
 class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
   final _remarkController = TextEditingController();
+  final _objectiveController = TextEditingController();
   final _teacherController = TextEditingController();
   Teacher? _selectedTeacher;
   String? _selectedModality;
@@ -39,9 +44,12 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
       timestamp: DateTime.now(),
       status: widget.status,
       remark: _remarkController.text.trim(),
+      objective: _objectiveController.text.trim(),
       teacherId: _selectedTeacher?.id,
       modality: _selectedModality,
       classCount: _classCount,
+      startTime: widget.startTime,
+      endTime: widget.endTime,
     );
 
     subjectProvider.markAttendance(newRecord);
@@ -173,6 +181,23 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                   onPressed: () => setState(() => _classCount++),
                 ),
               ],
+            ),
+            const SizedBox(height: 24),
+
+            // Objective Input
+            Text(
+              'Class Objective',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _objectiveController,
+              decoration: const InputDecoration(
+                labelText: 'e.g., Chapter 5, Mid-term review...',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 24),
 

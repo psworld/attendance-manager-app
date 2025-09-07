@@ -377,6 +377,8 @@ class _UpcomingClassCard extends StatelessWidget {
       remark: remark,
       teacherId: scheduledClass.teacher?.id,
       modality: scheduledClass.modality ?? 'Scheduled',
+      startTime: scheduledClass.startTime,
+      endTime: scheduledClass.endTime,
     );
     await subjectProvider.markAttendance(record);
     await plannerProvider.loadInitialSchedule();

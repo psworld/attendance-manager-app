@@ -68,6 +68,11 @@ class RecordDetailsScreen extends StatelessWidget {
 
     final isAttended = record.status == AttendanceStatus.attended;
 
+    final hasLectureTime = record.startTime != null &&
+        record.startTime!.isNotEmpty &&
+        record.endTime != null &&
+        record.endTime!.isNotEmpty;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Record Details'),
@@ -109,11 +114,18 @@ class RecordDetailsScreen extends StatelessWidget {
                   title: 'Date',
                   value: DateFormat.yMMMEd().format(record.timestamp),
                 ),
-                _DetailRow(
-                  icon: Icons.access_time,
-                  title: 'Time',
-                  value: DateFormat.jm().format(record.timestamp),
-                ),
+                if (hasLectureTime)
+                  _DetailRow(
+                    icon: Icons.hourglass_empty_outlined,
+                    title: 'Lecture Duration',
+                    value: '${record.startTime} - ${record.endTime}',
+                  )
+                else // fallback to timestamp
+                  _DetailRow(
+                    icon: Icons.access_time,
+                    title: 'Time',
+                    value: DateFormat.jm().format(record.timestamp),
+                  ),
                 if (teacher != null)
                   _DetailRow(
                     icon: Icons.person_outline,
@@ -134,6 +146,18 @@ class RecordDetailsScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (record.objective != null && record.objective!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 16.0),
+              child: _DetailCard(
+                child: _DetailRow(
+                  icon: Icons.track_changes_outlined,
+                  title: 'Objective',
+                  value: record.objective!,
+                  isBlock: true,
+                ),
+              ),
+            ),
           if (record.remark != null && record.remark!.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 16.0),

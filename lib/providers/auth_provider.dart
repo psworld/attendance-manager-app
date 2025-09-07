@@ -20,8 +20,10 @@ class AuthProvider extends ChangeNotifier {
   DatabaseHelper? get databaseHelper => _databaseHelper;
 
   AuthProvider(this._authService) {
-    _authStateSubscription = _authService.onAuthStateChange.listen(_onAuthStateChanged);
-    _onAuthStateChanged(_authService.currentUser);
+    _authStateSubscription =
+        _authService.onAuthStateChange.listen(_onAuthStateChanged);
+    // Try to log in automatically when the app starts.
+    _authService.tryAutoLogin();
   }
 
   Future<void> _onAuthStateChanged(User? user) async {

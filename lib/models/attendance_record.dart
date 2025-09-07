@@ -14,6 +14,9 @@ class AttendanceRecord {
   int? teacherId;
   String? modality;
   int classCount;
+  String? objective;
+  String? startTime;
+  String? endTime;
 
   AttendanceRecord({
     this.id,
@@ -24,6 +27,9 @@ class AttendanceRecord {
     this.teacherId,
     this.modality,
     this.classCount = 1,
+    this.objective,
+    this.startTime,
+    this.endTime,
   });
 
   factory AttendanceRecord.fromMap(Map<String, dynamic> map) {
@@ -36,6 +42,9 @@ class AttendanceRecord {
       teacherId: map['teacherId'],
       modality: map['modality'],
       classCount: map['classCount'] ?? 1,
+      objective: map['objective'],
+      startTime: map['startTime'],
+      endTime: map['endTime'],
     );
   }
 
@@ -49,6 +58,9 @@ class AttendanceRecord {
       'teacherId': teacherId,
       'modality': modality,
       'classCount': classCount,
+      'objective': objective,
+      'startTime': startTime,
+      'endTime': endTime,
     };
   }
 

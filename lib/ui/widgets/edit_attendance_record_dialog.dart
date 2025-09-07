@@ -23,11 +23,17 @@ class _EditAttendanceRecordDialogState
   late AttendanceRecord _editedRecord;
   int? _selectedDepartmentId;
 
+  late TextEditingController _startTimeController;
+  late TextEditingController _endTimeController;
+
   @override
   void initState() {
     super.initState();
     // Create a mutable copy
     _editedRecord = AttendanceRecord.fromMap(widget.record.toMap());
+
+    _startTimeController = TextEditingController(text: _editedRecord.startTime);
+    _endTimeController = TextEditingController(text: _editedRecord.endTime);
 
     final subjectProvider = context.read<SubjectProvider>();
     final teacherProvider = context.read<TeacherProvider>();
@@ -50,6 +56,13 @@ class _EditAttendanceRecordDialogState
     } catch (e) {
       // Subject might have been deleted, handle gracefully.
     }
+  }
+
+  @override
+  void dispose() {
+    _startTimeController.dispose();
+    _endTimeController.dispose();
+    super.dispose();
   }
 
   void _submit() async {
@@ -87,6 +100,40 @@ class _EditAttendanceRecordDialogState
         time.minute,
       );
     });
+  }
+
+  Future<void> _selectTime(BuildContext context, {required bool isStartTime}) async {
+    String? initialTimeString = isStartTime ? _editedRecord.startTime : _editedRecord.endTime;
+    TimeOfDay initialTime = TimeOfDay.now();
+
+    if (initialTimeString != null && initialTimeString.contains(':')) {
+      final parts = initialTimeString.split(':');
+      if (parts.length == 2) {
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1]);
+        if (hour != null && minute != null) {
+          initialTime = TimeOfDay(hour: hour, minute: minute);
+        }
+      }
+    }
+
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+
+    if (picked != null) {
+      final formattedTime = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      setState(() {
+        if (isStartTime) {
+          _editedRecord.startTime = formattedTime;
+          _startTimeController.text = formattedTime;
+        } else {
+          _editedRecord.endTime = formattedTime;
+          _endTimeController.text = formattedTime;
+        }
+      });
+    }
   }
 
   @override
@@ -195,12 +242,22 @@ class _EditAttendanceRecordDialogState
               ),
               const SizedBox(height: 16),
               TextFormField(
+                initialValue: _editedRecord.objective,
+                decoration: const InputDecoration(
+                  labelText: 'Class Objective',
+                  border: OutlineInputBorder(),
+                ),
+                onSaved: (value) => _editedRecord.objective = value?.trim(),
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
                 initialValue: _editedRecord.remark,
                 decoration: const InputDecoration(
                   labelText: 'Remark / Note',
                   border: OutlineInputBorder(),
                 ),
-                onSaved: (value) => _editedRecord.remark = value,
+                onSaved: (value) => _editedRecord.remark = value?.trim(),
                 textCapitalization: TextCapitalization.sentences,
               ),
               const SizedBox(height: 16),
@@ -215,6 +272,36 @@ class _EditAttendanceRecordDialogState
                     .toList(),
                 onChanged: (value) =>
                     setState(() => _editedRecord.modality = value),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _startTimeController,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Start Time',
+                        border: OutlineInputBorder(),
+                        suffixIcon: Icon(Icons.access_time_outlined),
+                      ),
+                      onTap: () => _selectTime(context, isStartTime: true),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _endTimeController,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'End Time',
+                        border: OutlineInputBorder(),
+                        suffixIcon: Icon(Icons.access_time_outlined),
+                      ),
+                       onTap: () => _selectTime(context, isStartTime: false),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
               TextFormField(
