@@ -36,6 +36,38 @@ class AttendanceRecord {
     this.scheduleExceptionId,
   });
 
+  AttendanceRecord copyWith({
+    int? id,
+    int? subjectId,
+    DateTime? timestamp,
+    AttendanceStatus? status,
+    String? remark,
+    int? teacherId,
+    String? modality,
+    int? classCount,
+    String? objective,
+    String? startTime,
+    String? endTime,
+    int? timetableEntryId,
+    int? scheduleExceptionId,
+  }) {
+    return AttendanceRecord(
+      id: id ?? this.id,
+      subjectId: subjectId ?? this.subjectId,
+      timestamp: timestamp ?? this.timestamp,
+      status: status ?? this.status,
+      remark: remark ?? this.remark,
+      teacherId: teacherId ?? this.teacherId,
+      modality: modality ?? this.modality,
+      classCount: classCount ?? this.classCount,
+      objective: objective ?? this.objective,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      timetableEntryId: timetableEntryId ?? this.timetableEntryId,
+      scheduleExceptionId: scheduleExceptionId ?? this.scheduleExceptionId,
+    );
+  }
+
   factory AttendanceRecord.fromMap(Map<String, dynamic> map) {
     return AttendanceRecord(
       id: map['id'],

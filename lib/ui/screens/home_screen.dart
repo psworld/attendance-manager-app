@@ -12,7 +12,6 @@ import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.da
 import 'package:attendance_manager_app/ui/screens/mark_attendance_screen.dart';
 import 'package:attendance_manager_app/ui/screens/record_details_screen.dart';
 import 'package:attendance_manager_app/ui/widgets/add_edit_schedule_dialog.dart';
-import 'package:attendance_manager_app/ui/widgets/edit_attendance_record_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -179,13 +178,6 @@ class _RecordedTodayCard extends StatelessWidget {
     required this.teacherName,
   });
 
-  void _showEditDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => EditAttendanceRecordDialog(record: record),
-    );
-  }
-
   void _confirmDelete(BuildContext context) async {
     final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
@@ -228,7 +220,9 @@ class _RecordedTodayCard extends StatelessWidget {
               title: const Text('Edit'),
               onTap: () {
                 Navigator.pop(ctx);
-                _showEditDialog(context);
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RecordDetailsScreen(record: record),
+                ));
               },
             ),
             ListTile(
