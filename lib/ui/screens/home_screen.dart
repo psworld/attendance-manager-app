@@ -1,4 +1,5 @@
 import 'package:attendance_manager_app/models/attendance_record.dart';
+import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/scheduled_class_view.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/user.dart';
@@ -13,6 +14,7 @@ import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.da
 import 'package:attendance_manager_app/ui/screens/mark_attendance_screen.dart';
 import 'package:attendance_manager_app/ui/screens/profile_screen.dart';
 import 'package:attendance_manager_app/ui/screens/record_details_screen.dart';
+import 'package:attendance_manager_app/ui/widgets/add_edit_schedule_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -271,25 +273,6 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16.0),
           children: [
-            // Management Dashboard access for admin users already in 3 dots menu
-            // if (user?.role == UserRole.admin)
-            //   Padding(
-            //     padding: const EdgeInsets.only(bottom: 16.0),
-            //     child: Card(
-            //       color: Theme.of(context).colorScheme.surfaceVariant,
-            //       child: ListTile(
-            //         leading: const Icon(Icons.admin_panel_settings_outlined),
-            //         title: const Text('Management Dashboard'),
-            //         subtitle: const Text('Manage departments, schedules, etc.'),
-            //         trailing: const Icon(Icons.arrow_forward_ios),
-            //         onTap: () {
-            //           Navigator.of(context).push(
-            //             MaterialPageRoute(builder: (_) => const ManagementDashboardScreen()),
-            //           );
-            //         },
-            //       ),
-            //     ),
-            //   ),
             const _RecordedTodaySection(),
             const SizedBox(height: 16),
             const _UpcomingClassesSection(),
@@ -588,80 +571,173 @@ class _UpcomingClassCard extends StatelessWidget {
           ),
         )
         .then((_) {
-          if (context.mounted) {
-            _refreshAll(context);
-          }
-        });
+      if (context.mounted) {
+        _refreshAll(context);
+      }
+    });
+  }
+
+  void _showDetailsDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) {
+        final teacherProvider = ctx.read<TeacherProvider>();
+        final plannerProvider = ctx.read<PlannerProvider>();
+        final departmentName =
+            teacherProvider.getDepartmentName(scheduledClass.subject.departmentId) ?? 'N/A';
+
+        return Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(scheduledClass.subject.name, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text('Department: $departmentName'),
+              Text(
+                'Time: ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
+              ),
+              if (scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
+              if (scheduledClass.modality != null) Text('Modality: ${scheduledClass.modality}'),
+              const Divider(height: 24),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (scheduledClass.exceptionId != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      label: const Text('Delete One-off Class', style: TextStyle(color: Colors.red)),
+                      onPressed: () async {
+                        await plannerProvider.deleteScheduleException(scheduledClass.exceptionId!);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                    )
+                  else if (scheduledClass.timetableId != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.event_busy_outlined, color: Colors.orange),
+                      label: const Text('Cancel Class for Today', style: TextStyle(color: Colors.orange)),
+                      onPressed: () async {
+                        final exception = ScheduleException(
+                          date: scheduledClass.date,
+                          status: ExceptionStatus.cancelled,
+                          timetableId: scheduledClass.timetableId!,
+                          scheduleId: scheduledClass.timetableEntry!.scheduleId,
+                        );
+                        await plannerProvider.addScheduleException(exception);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                    ),
+                  if (scheduledClass.timetableEntry != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Recurring Schedule'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => AddEditScheduleDialog(
+                            timetableEntry: scheduledClass.timetableEntry!,
+                            scheduleId: scheduledClass.timetableEntry!.scheduleId,
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showQuickInfo(BuildContext context) {
+    final teacher = scheduledClass.teacher;
+    final modality = scheduledClass.modality;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(scheduledClass.subject.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              '${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
+            ),
+            if (teacher != null) Text('Teacher: ${teacher.name}'),
+            if (modality != null) Text('Modality: $modality'),
+          ],
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final classDate = scheduledClass.date;
-    final bool isPast = classDate.isBefore(
-      DateTime(now.year, now.month, now.day),
-    );
+    final bool isPast = classDate.isBefore(DateTime(now.year, now.month, now.day));
 
     return Card(
       clipBehavior: Clip.antiAlias,
       color: isPast ? Colors.grey.shade300 : null,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              DateFormat.yMMMEd().format(scheduledClass.date),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const Divider(),
-            Text(
-              scheduledClass.subject.name,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
-            ),
-            if (scheduledClass.teacher != null)
-              Text('Teacher: ${scheduledClass.teacher!.name}'),
-            if (scheduledClass.modality != null)
-              Chip(
-                label: Text(scheduledClass.modality!),
-                padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => _showQuickInfo(context),
+        onLongPress: () => _showDetailsDialog(context),
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                DateFormat.yMMMEd().format(scheduledClass.date),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FilledButton.icon(
-                  onPressed: () =>
-                      _markAttendance(context, AttendanceStatus.missed),
-                  onLongPress: () =>
-                      _showMarkingScreen(context, AttendanceStatus.missed),
-                  icon: const Icon(Icons.close),
-                  label: const Text('Missed'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.red.shade700,
-                    foregroundColor: Colors.white,
-                  ),
+              const Divider(),
+              Text(
+                scheduledClass.subject.name,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
+              ),
+              if (scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
+              if (scheduledClass.modality != null)
+                Chip(
+                  label: Text(scheduledClass.modality!),
+                  padding: EdgeInsets.zero,
                 ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: () =>
-                      _markAttendance(context, AttendanceStatus.attended),
-                  onLongPress: () =>
-                      _showMarkingScreen(context, AttendanceStatus.attended),
-                  icon: const Icon(Icons.check),
-                  label: const Text('Attended'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.green.shade700,
-                    foregroundColor: Colors.white,
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _markAttendance(context, AttendanceStatus.missed),
+                    onLongPress: () => _showMarkingScreen(context, AttendanceStatus.missed),
+                    icon: const Icon(Icons.close),
+                    label: const Text('Missed'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: () => _markAttendance(context, AttendanceStatus.attended),
+                    onLongPress: () => _showMarkingScreen(context, AttendanceStatus.attended),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Attended'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
