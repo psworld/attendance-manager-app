@@ -83,8 +83,9 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) =>
-                            RecordBrowserScreen(subject: widget.subject),
+                        builder: (_) => RecordBrowserScreen(
+                          initialSubjectId: widget.subject.id,
+                        ),
                       ),
                     );
                   },

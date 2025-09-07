@@ -200,6 +200,7 @@ class DatabaseHelper {
     batch.execute('CREATE INDEX idx_teachers_departmentId ON $tableTeachers(departmentId)');
     batch.execute('CREATE INDEX idx_subjects_departmentId ON $tableSubjects(departmentId)');
     batch.execute('CREATE INDEX idx_records_subjectId ON $tableRecords(subjectId)');
+    batch.execute('CREATE INDEX idx_records_timestamp ON $tableRecords(timestamp)');
     batch.execute('CREATE INDEX idx_timetable_subjectId ON $tableTimetable(subjectId)');
     batch.execute('CREATE INDEX idx_timetable_scheduleId ON $tableTimetable(scheduleId)');
     batch.execute('CREATE INDEX idx_schedule_exceptions_scheduleId ON $tableScheduleExceptions(scheduleId)');
@@ -269,6 +270,54 @@ class DatabaseHelper {
     final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
     final res = await db.query(tableRecords, where: 'timestamp BETWEEN ? AND ?', whereArgs: [startOfDay, endOfDay], orderBy: 'timestamp ASC');
     return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
+  }
+
+  Future<List<AttendanceRecord>> getPaginatedFilteredRecords({
+    int offset = 0,
+    int limit = 15,
+    DateTime? startDate,
+    DateTime? endDate,
+    int? subjectId,
+    int? teacherId,
+    AttendanceStatus? status,
+  }) async {
+    final db = await database;
+    List<String> whereClauses = [];
+    List<dynamic> whereArgs = [];
+
+    if (startDate != null) {
+      whereClauses.add('timestamp >= ?');
+      whereArgs.add(DateTime(startDate.year, startDate.month, startDate.day).toIso8601String());
+    }
+    if (endDate != null) {
+      whereClauses.add('timestamp <= ?');
+      whereArgs.add(DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59).toIso8601String());
+    }
+    if (subjectId != null) {
+      whereClauses.add('subjectId = ?');
+      whereArgs.add(subjectId);
+    }
+    if (teacherId != null) {
+      whereClauses.add('teacherId = ?');
+      whereArgs.add(teacherId);
+    }
+    if (status != null) {
+      whereClauses.add('status = ?');
+      whereArgs.add(status.name);
+    }
+
+    final whereString = whereClauses.isNotEmpty ? whereClauses.join(' AND ') : null;
+
+    final recordsRes = await db.query(
+      tableRecords,
+      where: whereString,
+      whereArgs: whereArgs,
+      orderBy: 'timestamp DESC',
+      limit: limit,
+      offset: offset,
+    );
+
+    return recordsRes.map((map) => AttendanceRecord.fromMap(map)).toList();
   }
 
   Future<int> deleteRecord(int id) async {
@@ -352,6 +401,6 @@ class DatabaseHelper {
 
   Future<List<Map<String, dynamic>>> getAllRecordsAsMaps() async {
     Database db = await database;
-    return await db.query(tableRecords);
+    return await db.query(tableRecords, orderBy: 'timestamp DESC');
   }
 }

@@ -1,5 +1,6 @@
 import 'package:attendance_manager_app/providers/auth_provider.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
+import 'package:attendance_manager_app/providers/record_browser_provider.dart';
 import 'package:attendance_manager_app/repositories/department_repository.dart';
 import 'package:attendance_manager_app/repositories/modality_repository.dart';
 import 'package:attendance_manager_app/repositories/subject_repository.dart';
@@ -89,6 +90,9 @@ class MyApp extends StatelessWidget {
                     subjectRepository: subjectRepository,
                     teacherRepository: teacherRepository,
                   ),
+                ),
+                 ChangeNotifierProvider(
+                  create: (_) => RecordBrowserProvider(dbHelper),
                 ),
               ],
               child: child!, // child is the widget from the navigator

@@ -1,8 +1,10 @@
+import 'package:attendance_manager_app/providers/record_browser_provider.dart';
 import 'package:attendance_manager_app/ui/screens/home_screen.dart';
-import 'package:attendance_manager_app/ui/screens/profile_screen.dart';
+import 'package:attendance_manager_app/ui/screens/record_browser_screen.dart';
 import 'package:attendance_manager_app/ui/screens/schedule_screen.dart';
 import 'package:attendance_manager_app/ui/screens/subjects_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -18,15 +20,15 @@ class _MainScreenState extends State<MainScreen> {
     HomeScreen(),
     SubjectsScreen(),
     ScheduleScreen(),
-  ];
-
-  static const List<String> _titles = <String>[
-    'Home',
-    'Subjects',
-    'Schedule',
+    RecordBrowserScreen(),
   ];
 
   void _onItemTapped(int index) {
+    // If the user is navigating to the general browser tab from another tab,
+    // clear any filters that might have been set from a specific context (like 'View History').
+    if (_selectedIndex != index && index == 3) {
+      context.read<RecordBrowserProvider>().clearFilters();
+    }
     setState(() {
       _selectedIndex = index;
     });
@@ -35,25 +37,12 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.person_outline),
-            tooltip: 'Profile',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              );
-            },
-          ),
-        ],
-      ),
       body: IndexedStack(
         index: _selectedIndex,
         children: _pages,
       ),
       bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed, // Ensures all labels are visible
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         items: const <BottomNavigationBarItem>[
@@ -71,6 +60,11 @@ class _MainScreenState extends State<MainScreen> {
             icon: Icon(Icons.calendar_month_outlined),
             activeIcon: Icon(Icons.calendar_month),
             label: 'Schedule',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.manage_search_outlined),
+            activeIcon: Icon(Icons.manage_search),
+            label: 'Browser',
           ),
         ],
       ),

@@ -1,230 +1,433 @@
+import 'package:attendance_manager_app/models/attendance_record.dart';
+import 'package:attendance_manager_app/models/department.dart';
+import 'package:attendance_manager_app/models/subject.dart';
+import 'package:attendance_manager_app/models/teacher.dart';
+import 'package:attendance_manager_app/providers/record_browser_provider.dart';
+import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
+import 'package:attendance_manager_app/ui/screens/record_details_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../models/attendance_record.dart';
-import '../../models/subject.dart';
-import '../../providers/subject_provider.dart';
-import 'record_details_screen.dart';
 
 class RecordBrowserScreen extends StatefulWidget {
-  final Subject subject;
+  final int? initialSubjectId;
 
-  const RecordBrowserScreen({super.key, required this.subject});
+  const RecordBrowserScreen({super.key, this.initialSubjectId});
 
   @override
   State<RecordBrowserScreen> createState() => _RecordBrowserScreenState();
 }
 
 class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
-  late Future<List<AttendanceRecord>> _allRecordsFuture;
-  List<AttendanceRecord> _allRecords = [];
-  List<AttendanceRecord> _filteredRecords = [];
-  DateTimeRange? _selectedDateRange;
-  String? _selectedModality;
-  Set<String> _availableModalities = {};
-
   @override
   void initState() {
     super.initState();
-    _allRecordsFuture = _loadRecords();
-  }
+    final provider = context.read<RecordBrowserProvider>();
 
-  Future<List<AttendanceRecord>> _loadRecords() {
-    return Provider.of<SubjectProvider>(context, listen: false)
-        .getRecordsForSubject(widget.subject.id!);
-  }
-
-  void _extractModalities() {
-    final modalities = <String>{};
-    for (var record in _allRecords) {
-      if (record.modality != null && record.modality!.isNotEmpty) {
-        modalities.add(record.modality!);
-      }
-    }
-    _availableModalities = modalities;
-  }
-
-  void _applyFilter() {
-    if (!mounted) return;
-    setState(() {
-      List<AttendanceRecord> tempRecords = List.from(_allRecords);
-
-      // Filter by date range
-      if (_selectedDateRange != null) {
-        final start = _selectedDateRange!.start;
-        final end = _selectedDateRange!.end;
-        tempRecords = tempRecords.where((record) {
-          final recordDate = DateTime(record.timestamp.year,
-              record.timestamp.month, record.timestamp.day);
-          return !recordDate.isBefore(start) && !recordDate.isAfter(end);
-        }).toList();
-      }
-
-      // Filter by modality
-      if (_selectedModality != null) {
-        tempRecords = tempRecords
-            .where((record) => record.modality == _selectedModality)
-            .toList();
-      }
-
-      _filteredRecords = tempRecords;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.initialSubjectId != null) {
+        provider.applyFilters(subjectId: widget.initialSubjectId);
+      } 
     });
-  }
-
-  Future<void> _pickDateRange() async {
-    final now = DateTime.now();
-    final firstDate = DateTime(now.year - 5, now.month, now.day);
-    final lastDate = now;
-
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: firstDate,
-      lastDate: lastDate,
-      initialDateRange: _selectedDateRange,
-    );
-
-    if (picked != null) {
-      _selectedDateRange = picked;
-      _applyFilter();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final browserProvider = context.watch<RecordBrowserProvider>();
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.subject.name} History'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: _pickDateRange,
-            tooltip: 'Filter by date',
-          ),
-        ],
-      ),
-      body: FutureBuilder<List<AttendanceRecord>>(
-        future: _allRecordsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text('No attendance records yet.'));
-          }
-
-          if (_allRecords.isEmpty) {
-            _allRecords = snapshot.data!;
-            _filteredRecords = List.from(_allRecords);
-            _extractModalities();
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildFilterChips(),
-              Expanded(
-                child: _filteredRecords.isEmpty
-                    ? const Center(child: Text('No records match your filters.'))
-                    : _buildRecordList(),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildFilterChips() {
-    if (_availableModalities.isEmpty && _selectedDateRange == null) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
+      appBar: AppBar(title: const Text('Record Browser')),
+      body: RefreshIndicator(
+        onRefresh: () => browserProvider.refresh(),
+        child: Column(
           children: [
-            if (_selectedDateRange != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 8.0),
-                child: Chip(
-                  label: Text(
-                    '${DateFormat.yMMMd().format(_selectedDateRange!.start)} - ${DateFormat.yMMMd().format(_selectedDateRange!.end)}',
-                  ),
-                  onDeleted: () {
-                    _selectedDateRange = null;
-                    _applyFilter();
-                  },
-                ),
-              ),
-            ..._availableModalities.map((modality) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                child: ChoiceChip(
-                  label: Text(modality),
-                  selected: _selectedModality == modality,
-                  onSelected: (selected) {
-                    setState(() {
-                      _selectedModality = selected ? modality : null;
-                      _applyFilter();
-                    });
-                  },
-                ),
-              );
-            }).toList(),
+            _FilterBar(),
+            _ActiveFilters(),
+            Expanded(
+              child: browserProvider.isLoading && browserProvider.records.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : browserProvider.records.isEmpty
+                      ? const Center(child: Text('No records found.'))
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          itemCount: browserProvider.records.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == browserProvider.records.length) {
+                              return _buildLoaderOrButton(context, browserProvider);
+                            }
+
+                            final record = browserProvider.records[index];
+                            final bool showDivider = index == 0 ||
+                                !isSameDay(browserProvider.records[index - 1].timestamp, record.timestamp);
+
+                            return Column(
+                              children: [
+                                if (showDivider) _DateDivider(date: record.timestamp),
+                                _RecordListItem(record: record),
+                              ],
+                            );
+                          },
+                        ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildRecordList() {
-    final teacherProvider = context.read<TeacherProvider>();
+  bool isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
 
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 4),
-      itemCount: _filteredRecords.length,
-      itemBuilder: (context, index) {
-        final record = _filteredRecords[index];
-        final isAttended = record.status == AttendanceStatus.attended;
-        final teacher = record.teacherId != null
-            ? teacherProvider.getTeacherById(record.teacherId!)
-            : null;
+  Widget _buildLoaderOrButton(BuildContext context, RecordBrowserProvider provider) {
+    if (provider.hasMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16.0),
+        child: Center(
+          child: provider.isLoading
+              ? const CircularProgressIndicator()
+              : ElevatedButton( 
+                  onPressed: () => provider.loadMoreRecords(),
+                  child: const Text('Load More'),
+                ),
+        ),
+      );
+    }
+    return const SizedBox(height: 16); // No more items
+  }
+}
 
-        return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: ListTile(
-            leading: Icon(
-              isAttended ? Icons.check_circle_outline : Icons.highlight_off,
-              color: isAttended ? Colors.green : Colors.red,
-              size: 32,
-            ),
-            title: Text(DateFormat.yMMMEd().format(record.timestamp)),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+class _DateDivider extends StatelessWidget {
+  final DateTime date;
+  const _DateDivider({required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 8.0),
+      child: Row(
+        children: [
+          Expanded(child: Divider(thickness: 1, endIndent: 10)),
+          Text(
+            DateFormat.yMMMEd().format(date),
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Colors.grey.shade600),
+          ),
+          Expanded(child: Divider(thickness: 1, indent: 10)),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterBar extends StatelessWidget {
+  void _showFilterDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _FilterDialog(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      child: ActionChip(
+        onPressed: () => _showFilterDialog(context),
+        avatar: const Icon(Icons.filter_list),
+        label: const Text('Filters'),
+        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+      ),
+    );
+  }
+}
+
+class _ActiveFilters extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final browserProvider = context.watch<RecordBrowserProvider>();
+    final subjectProvider = context.watch<SubjectProvider>();
+    final teacherProvider = context.watch<TeacherProvider>();
+
+    final hasFilters = browserProvider.startDate != null ||
+        browserProvider.endDate != null ||
+        browserProvider.subjectId != null ||
+        browserProvider.teacherId != null ||
+        browserProvider.status != null;
+
+    if (!hasFilters) {
+      return const SizedBox.shrink();
+    }
+
+    String getSubjectName(int id) {
+      try {
+        return subjectProvider.subjects.firstWhere((s) => s.id == id).name;
+      } catch (e) {
+        return 'ID: $id';
+      }
+    }
+
+    String getTeacherName(int id) {
+      try {
+        return teacherProvider.teachers.firstWhere((t) => t.id == id).name;
+      } catch (e) {
+        return 'ID: $id';
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 0, 16.0, 8.0),
+      child: Wrap(
+        spacing: 8.0,
+        runSpacing: 4.0,
+        children: [
+          if (browserProvider.startDate != null)
+            Chip(label: Text('From: ${DateFormat.yMd().format(browserProvider.startDate!)}')), 
+          if (browserProvider.endDate != null)
+            Chip(label: Text('To: ${DateFormat.yMd().format(browserProvider.endDate!)}')), 
+          if (browserProvider.subjectId != null)
+            Chip(label: Text('Subject: ${getSubjectName(browserProvider.subjectId!)}')), 
+          if (browserProvider.teacherId != null)
+            Chip(label: Text('Teacher: ${getTeacherName(browserProvider.teacherId!)}')), 
+          if (browserProvider.status != null)
+            Chip(label: Text('Status: ${browserProvider.status!.name}')), 
+          ActionChip(
+            avatar: const Icon(Icons.clear, size: 16),
+            label: const Text('Clear All'),
+            onPressed: () => browserProvider.clearFilters(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterDialog extends StatefulWidget {
+  const _FilterDialog();
+
+  @override
+  State<_FilterDialog> createState() => _FilterDialogState();
+}
+
+class _FilterDialogState extends State<_FilterDialog> {
+  DateTime? _startDate;
+  DateTime? _endDate;
+  int? _selectedDepartmentId;
+  int? _selectedSubjectId;
+  int? _selectedTeacherId;
+  AttendanceStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    final provider = context.read<RecordBrowserProvider>();
+    _startDate = provider.startDate;
+    _endDate = provider.endDate;
+    _selectedSubjectId = provider.subjectId;
+    _selectedTeacherId = provider.teacherId;
+    _status = provider.status;
+
+    if (_selectedSubjectId != null) {
+      try {
+        final subject = context.read<SubjectProvider>().subjects.firstWhere((s) => s.id == _selectedSubjectId);
+        _selectedDepartmentId = subject.departmentId;
+      } catch (e) { /* Do nothing */ }
+    }
+  }
+
+  Future<void> _selectDate(BuildContext context, bool isStart) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: isStart ? (_startDate ?? now) : (_endDate ?? now),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _startDate = picked;
+        } else {
+          _endDate = picked;
+        }
+      });
+    }
+  }
+
+  void _apply() {
+    context.read<RecordBrowserProvider>().applyFilters(
+          startDate: _startDate,
+          endDate: _endDate,
+          subjectId: _selectedSubjectId,
+          teacherId: _selectedTeacherId,
+          status: _status,
+        );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teacherProvider = context.watch<TeacherProvider>();
+    final subjectProvider = context.watch<SubjectProvider>();
+
+    final filteredSubjects = _selectedDepartmentId != null
+        ? subjectProvider.subjects.where((s) => s.departmentId == _selectedDepartmentId).toList()
+        : <Subject>[];
+    
+    final filteredTeachers = _selectedDepartmentId != null
+        ? teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId).toList()
+        : <Teacher>[];
+
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom, 
+          left: 16.0, 
+          right: 16.0, 
+          top: 16.0
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Filter Records', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            Row(
               children: [
-                Text(record.objective ?? 'No objective recorded'),
-                if (teacher != null) 
-                  Text('Teacher: ${teacher.name}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                Expanded(child: InputChip(label: Text(_startDate == null ? 'Start Date' : DateFormat.yMd().format(_startDate!)), onPressed: () => _selectDate(context, true))),
+                const SizedBox(width: 8),
+                Expanded(child: InputChip(label: Text(_endDate == null ? 'End Date' : DateFormat.yMd().format(_endDate!)), onPressed: () => _selectDate(context, false))),
               ],
             ),
-            isThreeLine: teacher != null,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => RecordDetailsScreen(record: record),
-                ),
-              );
-            },
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int?>(
+              value: _selectedDepartmentId,
+              decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
+              items: teacherProvider.departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _selectedDepartmentId = value;
+                  _selectedSubjectId = null;
+                  _selectedTeacherId = null;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int?>(
+              value: _selectedSubjectId,
+              decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
+              items: filteredSubjects.map((Subject s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
+              onChanged: (value) => setState(() => _selectedSubjectId = value),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int?>(
+              value: _selectedTeacherId,
+              decoration: const InputDecoration(labelText: 'Teacher', border: OutlineInputBorder()),
+              items: filteredTeachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+              onChanged: (value) => setState(() => _selectedTeacherId = value),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<AttendanceStatus?>(
+              value: _status,
+              decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+              items: AttendanceStatus.values.map((s) => DropdownMenuItem(value: s, child: Text(s.name))).toList(),
+              onChanged: (value) => setState(() => _status = value),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: _apply, child: const Text('Apply Filters')),
+              ],
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordListItem extends StatelessWidget {
+  final AttendanceRecord record;
+
+  const _RecordListItem({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    final subjectProvider = context.read<SubjectProvider>();
+    final teacherProvider = context.read<TeacherProvider>();
+
+    final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(id: -1, name: 'Unknown', departmentId: -1));
+    final teacher = record.teacherId != null ? teacherProvider.getTeacherById(record.teacherId!) : null;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4.0),
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => RecordDetailsScreen(record: record)),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    record.status == AttendanceStatus.attended ? Icons.check_circle : Icons.cancel,
+                    color: record.status == AttendanceStatus.attended ? Colors.green.shade600 : Colors.red.shade600,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(subject.name, style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 2),
+                        Text(DateFormat.jm().format(record.timestamp), style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 16),
+              if (teacher != null)
+                _InfoChip(icon: Icons.person_outline, text: teacher.name),
+              if (record.modality != null && record.modality!.isNotEmpty)
+                _InfoChip(icon: Icons.school_outlined, text: record.modality!),
+              if (record.objective != null && record.objective!.isNotEmpty)
+                _InfoChip(icon: Icons.track_changes_outlined, text: record.objective!, isBlock: true),
+            ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool isBlock;
+
+  const _InfoChip({required this.icon, required this.text, this.isBlock = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4.0),
+      child: Row(
+        crossAxisAlignment: isBlock ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 16, color: Colors.grey.shade700),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+        ],
+      ),
     );
   }
 }

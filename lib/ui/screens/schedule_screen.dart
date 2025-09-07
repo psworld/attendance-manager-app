@@ -21,19 +21,21 @@ class ScheduleScreen extends StatelessWidget {
         appBar: AppBar(
           title: schedules.isEmpty
               ? const Text('My Schedule')
-              : DropdownButton<int>(
-                  value: activeScheduleId,
-                  onChanged: (id) {
-                    if (id != null) {
-                      planner.setActiveSchedule(id);
-                    }
-                  },
-                  items: schedules
-                      .map(
-                        (s) =>
-                            DropdownMenuItem(value: s.id, child: Text(s.name)),
-                      )
-                      .toList(),
+              : DropdownButtonHideUnderline(
+                  child: DropdownButton<int>(
+                    value: activeScheduleId,
+                    onChanged: (id) {
+                      if (id != null) {
+                        planner.setActiveSchedule(id);
+                      }
+                    },
+                    items: schedules
+                        .map(
+                          (s) =>
+                              DropdownMenuItem(value: s.id, child: Text(s.name)),
+                        )
+                        .toList(),
+                  ),
                 ),
           bottom: const TabBar(
             isScrollable: true,
