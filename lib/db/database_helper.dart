@@ -403,4 +403,19 @@ class DatabaseHelper {
     Database db = await database;
     return await db.query(tableRecords, orderBy: 'timestamp DESC');
   }
+
+  Future<Map<String, dynamic>> getAllDataForBackup() async {
+    final db = await database;
+    final tables = {
+      tableDepartments: await db.query(tableDepartments),
+      tableSchedules: await db.query(tableSchedules),
+      tableTeachers: await db.query(tableTeachers),
+      tableSubjects: await db.query(tableSubjects),
+      tableTimetable: await db.query(tableTimetable),
+      tableScheduleExceptions: await db.query(tableScheduleExceptions),
+      tableRecords: await db.query(tableRecords),
+      tableModalitySuggestions: await db.query(tableModalitySuggestions),
+    };
+    return tables;
+  }
 }

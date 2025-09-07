@@ -55,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final backupService = BackupService(
       subjectProvider,
       teacherProvider,
+      plannerProvider, // <-- FIX: Added the missing PlannerProvider
       dbHelper,
     );
 
