@@ -9,6 +9,7 @@ import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
 import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.dart';
+import 'package:attendance_manager_app/ui/screens/mark_attendance_screen.dart';
 import 'package:attendance_manager_app/ui/screens/record_details_screen.dart';
 import 'package:attendance_manager_app/ui/widgets/add_edit_schedule_dialog.dart';
 import 'package:attendance_manager_app/ui/widgets/edit_attendance_record_dialog.dart';
@@ -364,9 +365,8 @@ class _UpcomingClassCard extends StatelessWidget {
 
   void _markAttendance(
     BuildContext context,
-    AttendanceStatus status, {
-    String? remark,
-  }) async {
+    AttendanceStatus status,
+  ) async {
     final subjectProvider = context.read<SubjectProvider>();
     final plannerProvider = context.read<PlannerProvider>();
 
@@ -374,46 +374,31 @@ class _UpcomingClassCard extends StatelessWidget {
       subjectId: scheduledClass.subject.id!,
       timestamp: DateTime.now(),
       status: status,
-      remark: remark,
       teacherId: scheduledClass.teacher?.id,
       modality: scheduledClass.modality ?? 'Scheduled',
       startTime: scheduledClass.startTime,
       endTime: scheduledClass.endTime,
     );
     await subjectProvider.markAttendance(record);
+
+    // This will now refetch the schedule and filter out the just-recorded class.
     await plannerProvider.loadInitialSchedule();
   }
 
-  void _showMarkingDialog(BuildContext context, AttendanceStatus status) async {
-    final remarkController = TextEditingController();
-
-    final bool? confirmed = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Mark as ${status.name}'),
-        content: TextField(
-          controller: remarkController,
-          decoration: const InputDecoration(
-            labelText: 'Add an optional remark...',
-          ),
-          textCapitalization: TextCapitalization.sentences,
+  void _showMarkingScreen(BuildContext context, AttendanceStatus status) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MarkAttendanceScreen(
+          subject: scheduledClass.subject,
+          status: status,
+          startTime: scheduledClass.startTime,
+          endTime: scheduledClass.endTime,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirm'),
-          ),
-        ],
       ),
-    );
-
-    if (confirmed == true && context.mounted) {
-      _markAttendance(context, status, remark: remarkController.text.trim());
-    }
+    ).then((_) {
+      // After returning from the screen, refresh the planner
+      context.read<PlannerProvider>().loadInitialSchedule();
+    });
   }
 
   void _showDetailsDialog(BuildContext context) {
@@ -590,7 +575,7 @@ class _UpcomingClassCard extends StatelessWidget {
                     onPressed: () =>
                         _markAttendance(context, AttendanceStatus.missed),
                     onLongPress: () =>
-                        _showMarkingDialog(context, AttendanceStatus.missed),
+                        _showMarkingScreen(context, AttendanceStatus.missed),
                     icon: const Icon(Icons.close),
                     label: const Text('Missed'),
                     style: FilledButton.styleFrom(
@@ -603,7 +588,7 @@ class _UpcomingClassCard extends StatelessWidget {
                     onPressed: () =>
                         _markAttendance(context, AttendanceStatus.attended),
                     onLongPress: () =>
-                        _showMarkingDialog(context, AttendanceStatus.attended),
+                        _showMarkingScreen(context, AttendanceStatus.attended),
                     icon: const Icon(Icons.check),
                     label: const Text('Attended'),
                     style: FilledButton.styleFrom(

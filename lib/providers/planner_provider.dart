@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/models/attendance_record.dart';
 import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/scheduled_class_view.dart';
@@ -151,8 +152,9 @@ class PlannerProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
+    final now = DateTime.now();
     for (int i = 0; i < days; i++) {
-      final dateToLoad = DateTime.now().add(Duration(days: _loadedDays));
+      final dateToLoad = DateTime(now.year, now.month, now.day).add(Duration(days: _loadedDays));
       final newClasses = await _getCombinedScheduleForDate(dateToLoad);
       _upcomingClasses.addAll(newClasses);
       _loadedDays++;
@@ -177,6 +179,9 @@ class PlannerProvider extends ChangeNotifier {
     final subjectMap = {for (var s in allSubjects) s.id: s};
     final teacherMap = {for (var t in allTeachers) t.id: t};
 
+    // Fetch records for the specific date to check against
+    final recordsForDate = await _dbHelper!.getRecordsForDate(date);
+
     final recurringEntries =
         await _dbHelper!.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
 
@@ -189,8 +194,16 @@ class PlannerProvider extends ChangeNotifier {
 
     final schedule = <ScheduledClassView>[];
 
+    // Check recurring entries
     for (final entry in recurringEntries) {
       if (cancelledIds.contains(entry.id)) continue;
+
+      bool alreadyRecorded = recordsForDate.any((record) => 
+        record.subjectId == entry.subjectId && 
+        record.startTime == entry.startTime && 
+        record.endTime == entry.endTime
+      );
+      if (alreadyRecorded) continue;
 
       if (subjectMap.containsKey(entry.subjectId)) {
         schedule.add(ScheduledClassView(
@@ -206,10 +219,19 @@ class PlannerProvider extends ChangeNotifier {
       }
     }
 
+    // Check added exceptions
     for (final exception in exceptions) {
       if (exception.status == ExceptionStatus.added &&
           exception.subjectId != null &&
           subjectMap.containsKey(exception.subjectId)) {
+        
+        bool alreadyRecorded = recordsForDate.any((record) => 
+          record.subjectId == exception.subjectId && 
+          record.startTime == exception.startTime && 
+          record.endTime == exception.endTime
+        );
+        if (alreadyRecorded) continue;
+
         schedule.add(ScheduledClassView(
           date: date,
           startTime: exception.startTime!,
