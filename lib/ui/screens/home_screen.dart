@@ -8,6 +8,7 @@ import 'package:attendance_manager_app/providers/auth_provider.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
 import 'package:attendance_manager_app/providers/subject_provider.dart';
 import 'package:attendance_manager_app/providers/teacher_provider.dart';
+import 'package:attendance_manager_app/ui/screens/manual_entry_screen.dart';
 import 'package:attendance_manager_app/ui/screens/management_dashboard_screen.dart';
 import 'package:attendance_manager_app/ui/screens/mark_attendance_screen.dart';
 import 'package:attendance_manager_app/ui/screens/record_details_screen.dart';
@@ -40,6 +41,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = context.watch<AuthProvider>().user;
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const ManualEntryScreen(),
+          ));
+        },
+        tooltip: 'Manual Entry',
+        child: const Icon(Icons.add),
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           final plannerProvider = context.read<PlannerProvider>();

@@ -22,34 +22,46 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isEditing = false;
 
+  // Original record to compare against
   late AttendanceRecord _originalRecord;
-  late AttendanceRecord _editedRecord;
+
+  // Form state variables
+  late DateTime _timestamp;
+  late AttendanceStatus _status;
+  late int _classCount;
+  int? _selectedDepartmentId;
+  int? _selectedSubjectId;
+  int? _selectedTeacherId;
+  String? _modality;
 
   late TextEditingController _objectiveController;
   late TextEditingController _remarkController;
-  late TextEditingController _classCountController;
-
-  int? _selectedDepartmentId;
 
   @override
   void initState() {
     super.initState();
     _originalRecord = widget.record;
-    _editedRecord = _originalRecord.copyWith();
-    _initializeState();
+    _initializeFormStateFromRecord();
   }
 
-  void _initializeState() {
-    _objectiveController = TextEditingController(text: _editedRecord.objective);
-    _remarkController = TextEditingController(text: _editedRecord.remark);
-    _classCountController = TextEditingController(text: _editedRecord.classCount.toString());
+  void _initializeFormStateFromRecord() {
+    // Initialize all state variables from the original record
+    _timestamp = _originalRecord.timestamp;
+    _status = _originalRecord.status;
+    _classCount = _originalRecord.classCount;
+    _selectedSubjectId = _originalRecord.subjectId;
+    _selectedTeacherId = _originalRecord.teacherId;
+    _modality = _originalRecord.modality;
+
+    _objectiveController = TextEditingController(text: _originalRecord.objective);
+    _remarkController = TextEditingController(text: _originalRecord.remark);
 
     final subjectProvider = context.read<SubjectProvider>();
     try {
-      final subject = subjectProvider.subjects.firstWhere((s) => s.id == _editedRecord.subjectId);
+      final subject = subjectProvider.subjects.firstWhere((s) => s.id == _selectedSubjectId);
       _selectedDepartmentId = subject.departmentId;
     } catch (e) {
-      // Subject may have been deleted
+      // Subject might have been deleted, department will be null
     }
   }
 
@@ -57,30 +69,48 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
   void dispose() {
     _objectiveController.dispose();
     _remarkController.dispose();
-    _classCountController.dispose();
     super.dispose();
   }
 
-  void _toggleEditMode() {
-    setState(() {
-      _isEditing = !_isEditing;
-      // If cancelling, revert changes
-      if (!_isEditing) {
-        _editedRecord = _originalRecord.copyWith();
-        _initializeState();
-      }
-    });
+  void _toggleEditMode(bool save) {
+    if (save) {
+      _saveChanges();
+    } else {
+      setState(() {
+        _isEditing = !_isEditing;
+        // If cancelling edit, revert form state to original
+        if (!_isEditing) {
+          _initializeFormStateFromRecord();
+        }
+      });
+    }
   }
 
   Future<void> _saveChanges() async {
-    if (_formKey.currentState!.validate()) {
+    if (_formKey.currentState?.validate() ?? false) {
       _formKey.currentState!.save();
-      final subjectProvider = context.read<SubjectProvider>();
 
-      await subjectProvider.updateRecord(_originalRecord, _editedRecord);
+      final editedRecord = AttendanceRecord(
+        id: _originalRecord.id,
+        subjectId: _selectedSubjectId!,
+        timestamp: _timestamp,
+        status: _status,
+        remark: _remarkController.text.trim(),
+        teacherId: _selectedTeacherId,
+        modality: _modality,
+        classCount: _classCount,
+        objective: _objectiveController.text.trim(),
+        startTime: _originalRecord.startTime, // These are not editable in this screen
+        endTime: _originalRecord.endTime,
+        timetableEntryId: _originalRecord.timetableEntryId,
+        scheduleExceptionId: _originalRecord.scheduleExceptionId,
+      );
+
+      final subjectProvider = context.read<SubjectProvider>();
+      await subjectProvider.updateRecord(_originalRecord, editedRecord);
 
       setState(() {
-        _originalRecord = _editedRecord.copyWith();
+        _originalRecord = editedRecord;
         _isEditing = false;
       });
 
@@ -119,7 +149,7 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
   Future<void> _selectDateTime() async {
     final date = await showDatePicker(
       context: context,
-      initialDate: _editedRecord.timestamp,
+      initialDate: _timestamp,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
@@ -127,57 +157,27 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
 
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_editedRecord.timestamp),
+      initialTime: TimeOfDay.fromDateTime(_timestamp),
     );
     if (time == null) return;
 
     setState(() {
-      _editedRecord = _editedRecord.copyWith(
-        timestamp: DateTime(date.year, date.month, date.day, time.hour, time.minute),
-      );
+      _timestamp = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final subjectProvider = context.watch<SubjectProvider>();
-    final teacherProvider = context.watch<TeacherProvider>();
-
-    final Subject subject;
-    try {
-      subject = subjectProvider.subjects.firstWhere((s) => s.id == _originalRecord.subjectId);
-    } catch (e) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: Text('Error: Subject not found. It may have been deleted.')),
-      );
-    }
-
-    final Teacher? teacher = _originalRecord.teacherId != null
-        ? teacherProvider.getTeacherById(_originalRecord.teacherId!)
-        : null;
-
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Record' : 'Record Details'),
         actions: _isEditing
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.cancel_outlined),
-                  tooltip: 'Cancel',
-                  onPressed: _toggleEditMode,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.save_alt_outlined),
-                  tooltip: 'Save',
-                  onPressed: _saveChanges,
-                ),
-              ]
+            ? null
             : [
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Edit',
-                  onPressed: _toggleEditMode,
+                  onPressed: () => _toggleEditMode(false),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
@@ -188,35 +188,69 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16.0),
+        child: Column(
           children: [
-            _buildHeader(context, subject),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
+            Expanded(
+              child: ListView(
                 padding: const EdgeInsets.all(16.0),
-                child: Column(
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        children: [
+                          if (_isEditing) _buildSubjectRow(context),
+                          _buildStatusRow(context),
+                          _buildDateTimeRow(context),
+                          _buildTeacherRow(context),
+                          _buildModalityRow(context),
+                          _buildClassCountRow(context),
+                          _buildObjectiveRow(context),
+                          _buildRemarkRow(context),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_isEditing)
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    _buildStatusRow(context),
-                    _buildDateTimeRow(context),
-                    _buildTeacherRow(context, teacherProvider, subject.departmentId),
-                    _buildModalityRow(context, teacherProvider.modalitySuggestions),
-                    _buildClassCountRow(context),
-                    _buildObjectiveRow(context),
-                    _buildRemarkRow(context),
+                    TextButton(
+                      onPressed: () => _toggleEditMode(false),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () => _toggleEditMode(true),
+                      child: const Text('Save Changes'),
+                    ),
                   ],
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, Subject subject) {
-    final isAttended = _editedRecord.status == AttendanceStatus.attended;
+  Widget _buildHeader(BuildContext context) {
+    final subjectProvider = context.watch<SubjectProvider>();
+    final subjectIdToShow = _isEditing ? _selectedSubjectId : _originalRecord.subjectId;
+    final Subject subject;
+    try {
+      subject = subjectProvider.subjects.firstWhere((s) => s.id == subjectIdToShow);
+    } catch (e) {
+      return const Card(child: ListTile(title: Text('Subject Not Found')));
+    }
+
+    final isAttended = _status == AttendanceStatus.attended;
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
@@ -226,9 +260,45 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
           size: 40,
         ),
         title: Text(subject.name, style: Theme.of(context).textTheme.headlineSmall),
-        subtitle: Text(
-          'Recorded on ${DateFormat.yMMMEd().format(_originalRecord.timestamp)}',
-        ),
+        subtitle: Text('Recorded on ${DateFormat.yMMMEd().format(_originalRecord.timestamp)}'),
+      ),
+    );
+  }
+
+  Widget _buildSubjectRow(BuildContext context) {
+    final subjectProvider = context.read<SubjectProvider>();
+    final teacherProvider = context.read<TeacherProvider>();
+    final departments = teacherProvider.departments;
+    final subjects = subjectProvider.subjects;
+
+    final filteredSubjects = subjects.where((s) => s.departmentId == _selectedDepartmentId).toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Column(
+        children: [
+          DropdownButtonFormField<int?>(
+            value: _selectedDepartmentId,
+            decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
+            items: departments.map((d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+            onChanged: (value) {
+              setState(() {
+                _selectedDepartmentId = value;
+                _selectedSubjectId = null;
+                _selectedTeacherId = null;
+              });
+            },
+            validator: (v) => v == null ? 'Please select a department' : null,
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<int?>(
+            value: _selectedSubjectId,
+            decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
+            items: filteredSubjects.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
+            onChanged: (value) => setState(() => _selectedSubjectId = value),
+            validator: (v) => v == null ? 'Please select a subject' : null,
+          ),
+        ],
       ),
     );
   }
@@ -238,13 +308,13 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       return _InfoRow(
         icon: Icons.check_circle_outline,
         label: 'Status',
-        value: _editedRecord.status.name[0].toUpperCase() + _editedRecord.status.name.substring(1),
+        value: _originalRecord.status.name[0].toUpperCase() + _originalRecord.status.name.substring(1),
       );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: DropdownButtonFormField<AttendanceStatus>(
-        value: _editedRecord.status,
+        value: _status,
         decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
         items: AttendanceStatus.values
             .map((status) => DropdownMenuItem(
@@ -254,7 +324,7 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
             .toList(),
         onChanged: (value) {
           if (value != null) {
-            setState(() => _editedRecord = _editedRecord.copyWith(status: value));
+            setState(() => _status = value);
           }
         },
       ),
@@ -266,7 +336,7 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       return _InfoRow(
         icon: Icons.access_time,
         label: 'Time Recorded',
-        value: DateFormat.jm().format(_editedRecord.timestamp),
+        value: DateFormat.jm().format(_originalRecord.timestamp),
       );
     }
     return Padding(
@@ -278,15 +348,16 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
         ),
         leading: const Icon(Icons.calendar_today),
         title: const Text('Date & Time'),
-        subtitle: Text(DateFormat.yMMMEd().add_jm().format(_editedRecord.timestamp)),
+        subtitle: Text(DateFormat.yMMMEd().add_jm().format(_timestamp)),
         onTap: _selectDateTime,
       ),
     );
   }
 
-  Widget _buildTeacherRow(BuildContext context, TeacherProvider teacherProvider, int subjectDeptId) {
+  Widget _buildTeacherRow(BuildContext context) {
+    final teacherProvider = context.read<TeacherProvider>();
     if (!_isEditing) {
-      final teacher = _editedRecord.teacherId != null ? teacherProvider.getTeacherById(_editedRecord.teacherId!) : null;
+      final teacher = _originalRecord.teacherId != null ? teacherProvider.getTeacherById(_originalRecord.teacherId!) : null;
       return _InfoRow(
         icon: Icons.person_outline,
         label: 'Teacher',
@@ -294,72 +365,35 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       );
     }
 
-    final departments = teacherProvider.departments;
-    // Ensure the selected department is valid, otherwise default to the subject's department.
-    if (_selectedDepartmentId == null || !departments.any((d) => d.id == _selectedDepartmentId)) {
-      _selectedDepartmentId = subjectDeptId;
-    }
     final filteredTeachers = teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId).toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Column(
-        children: [
-          DropdownButtonFormField<int?>(
-            value: _selectedDepartmentId,
-            decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-            items: departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
-            onChanged: (value) {
-              setState(() {
-                _selectedDepartmentId = value;
-                _editedRecord = _editedRecord.copyWith(teacherId: null); // Reset teacher on department change
-              });
-            },
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int?>(
-            value: _editedRecord.teacherId,
-            decoration: const InputDecoration(labelText: 'Teacher', border: OutlineInputBorder()),
-            items: filteredTeachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
-            onChanged: (value) => setState(() => _editedRecord = _editedRecord.copyWith(teacherId: value)),
-          ),
-        ],
+      child: DropdownButtonFormField<int?>(
+        value: _selectedTeacherId,
+        decoration: const InputDecoration(labelText: 'Teacher (Optional)', border: OutlineInputBorder()),
+        items: filteredTeachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+        onChanged: (value) => setState(() => _selectedTeacherId = value),
       ),
     );
   }
 
-  Widget _buildModalityRow(BuildContext context, List<String> suggestions) {
+  Widget _buildModalityRow(BuildContext context) {
+    final teacherProvider = context.read<TeacherProvider>();
     if (!_isEditing) {
       return _InfoRow(
         icon: Icons.school_outlined,
         label: 'Modality',
-        value: _editedRecord.modality ?? 'N/A',
+        value: _originalRecord.modality ?? 'N/A',
       );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Autocomplete<String>(
-        initialValue: TextEditingValue(text: _editedRecord.modality ?? ''),
-        optionsBuilder: (TextEditingValue textEditingValue) {
-          if (textEditingValue.text == '') {
-            return const Iterable<String>.empty();
-          }
-          return suggestions.where((String option) {
-            return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
-          });
-        },
-        onSelected: (String selection) {
-          setState(() => _editedRecord = _editedRecord.copyWith(modality: selection));
-        },
-        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
-          return TextFormField(
-            controller: controller,
-            focusNode: focusNode,
-            decoration: const InputDecoration(labelText: 'Modality', border: OutlineInputBorder()),
-            onChanged: (value) => _editedRecord = _editedRecord.copyWith(modality: value),
-            onSaved: (value) => _editedRecord = _editedRecord.copyWith(modality: value?.trim()),
-          );
-        },
+      child: DropdownButtonFormField<String?>(
+        value: _modality,
+        decoration: const InputDecoration(labelText: 'Modality (Optional)', border: OutlineInputBorder()),
+        items: teacherProvider.modalitySuggestions.map((String m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+        onChanged: (value) => setState(() => _modality = value),
       ),
     );
   }
@@ -369,17 +403,17 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       return _InfoRow(
         icon: Icons.format_list_numbered,
         label: 'Class Count',
-        value: _editedRecord.classCount.toString(),
+        value: _originalRecord.classCount.toString(),
       );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: TextFormField(
-        controller: _classCountController,
+        initialValue: _classCount.toString(),
         decoration: const InputDecoration(labelText: 'Class Count', border: OutlineInputBorder()),
         keyboardType: TextInputType.number,
         validator: (v) => (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0) ? 'Must be > 0' : null,
-        onSaved: (value) => _editedRecord = _editedRecord.copyWith(classCount: int.tryParse(value ?? '1') ?? 1),
+        onSaved: (value) => _classCount = int.tryParse(value ?? '1') ?? 1,
       ),
     );
   }
@@ -389,7 +423,7 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       return _InfoRow(
         icon: Icons.track_changes_outlined,
         label: 'Objective',
-        value: _editedRecord.objective ?? 'N/A',
+        value: _originalRecord.objective ?? 'N/A',
         isBlock: true,
       );
     }
@@ -397,9 +431,14 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: TextFormField(
         controller: _objectiveController,
-        decoration: const InputDecoration(labelText: 'Objective', border: OutlineInputBorder()),
+        decoration: const InputDecoration(
+          labelText: 'Objective',
+          border: OutlineInputBorder(),
+          alignLabelWithHint: true,
+        ),
         textCapitalization: TextCapitalization.sentences,
-        onSaved: (value) => _editedRecord = _editedRecord.copyWith(objective: value?.trim()),
+        maxLines: 5,
+        minLines: 3,
       ),
     );
   }
@@ -409,7 +448,7 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       return _InfoRow(
         icon: Icons.notes_outlined,
         label: 'Note',
-        value: _editedRecord.remark ?? 'N/A',
+        value: _originalRecord.remark ?? 'N/A',
         isBlock: true,
       );
     }
@@ -417,11 +456,14 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: TextFormField(
         controller: _remarkController,
-        decoration: const InputDecoration(labelText: 'Note', border: OutlineInputBorder(), alignLabelWithHint: true),
+        decoration: const InputDecoration(
+          labelText: 'Note',
+          border: OutlineInputBorder(),
+          alignLabelWithHint: true,
+        ),
         textCapitalization: TextCapitalization.sentences,
         maxLines: 5,
         minLines: 3,
-        onSaved: (value) => _editedRecord = _editedRecord.copyWith(remark: value?.trim()),
       ),
     );
   }

@@ -82,22 +82,51 @@ class SubjectProvider extends ChangeNotifier {
     AttendanceRecord newRecord,
   ) async {
     if (_dbHelper == null) return;
-    final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
 
-    subject.totalClasses -= oldRecord.classCount;
-    if (oldRecord.status == AttendanceStatus.attended) {
-      subject.attendedClasses -= oldRecord.classCount;
+    // Case 1: The subject has NOT changed.
+    if (oldRecord.subjectId == newRecord.subjectId) {
+      final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
+
+      // Revert old values
+      subject.totalClasses -= oldRecord.classCount;
+      if (oldRecord.status == AttendanceStatus.attended) {
+        subject.attendedClasses -= oldRecord.classCount;
+      }
+
+      // Apply new values
+      subject.totalClasses += newRecord.classCount;
+      if (newRecord.status == AttendanceStatus.attended) {
+        subject.attendedClasses += newRecord.classCount;
+      }
+
+      await _subjectRepository.updateSubject(subject);
+    } 
+    // Case 2: The subject HAS changed.
+    else {
+      final oldSubject = _subjects.firstWhere((s) => s.id == oldRecord.subjectId);
+      final newSubject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
+
+      // Revert stats from the old subject
+      oldSubject.totalClasses -= oldRecord.classCount;
+      if (oldRecord.status == AttendanceStatus.attended) {
+        oldSubject.attendedClasses -= oldRecord.classCount;
+      }
+
+      // Apply stats to the new subject
+      newSubject.totalClasses += newRecord.classCount;
+      if (newRecord.status == AttendanceStatus.attended) {
+        newSubject.attendedClasses += newRecord.classCount;
+      }
+
+      // Update both subjects in the database
+      await _subjectRepository.updateSubject(oldSubject);
+      await _subjectRepository.updateSubject(newSubject);
     }
 
-    subject.totalClasses += newRecord.classCount;
-    if (newRecord.status == AttendanceStatus.attended) {
-      subject.attendedClasses += newRecord.classCount;
-    }
-
-    await _subjectRepository.updateSubject(subject);
     await _dbHelper.updateRecord(newRecord);
-    await fetchSubjects();
+    await fetchSubjects(); // This refreshes everything
   }
+
 
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
     if (_dbHelper == null) return [];
