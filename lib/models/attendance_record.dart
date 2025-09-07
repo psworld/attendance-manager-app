@@ -17,6 +17,8 @@ class AttendanceRecord {
   String? objective;
   String? startTime;
   String? endTime;
+  int? timetableEntryId;
+  int? scheduleExceptionId;
 
   AttendanceRecord({
     this.id,
@@ -30,6 +32,8 @@ class AttendanceRecord {
     this.objective,
     this.startTime,
     this.endTime,
+    this.timetableEntryId,
+    this.scheduleExceptionId,
   });
 
   factory AttendanceRecord.fromMap(Map<String, dynamic> map) {
@@ -45,6 +49,8 @@ class AttendanceRecord {
       objective: map['objective'],
       startTime: map['startTime'],
       endTime: map['endTime'],
+      timetableEntryId: map['timetableEntryId'],
+      scheduleExceptionId: map['scheduleExceptionId'],
     );
   }
 
@@ -61,6 +67,8 @@ class AttendanceRecord {
       'objective': objective,
       'startTime': startTime,
       'endTime': endTime,
+      'timetableEntryId': timetableEntryId,
+      'scheduleExceptionId': scheduleExceptionId,
     };
   }
 

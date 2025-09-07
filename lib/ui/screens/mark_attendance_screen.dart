@@ -1,3 +1,4 @@
+import 'package:attendance_manager_app/models/scheduled_class_view.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/attendance_record.dart';
@@ -10,15 +11,13 @@ import '../widgets/add_edit_teacher_dialog.dart';
 class MarkAttendanceScreen extends StatefulWidget {
   final Subject subject;
   final AttendanceStatus status;
-  final String? startTime;
-  final String? endTime;
+  final ScheduledClassView? scheduledClass; // Use the full view model
 
   const MarkAttendanceScreen({
     super.key,
     required this.subject,
     required this.status,
-    this.startTime,
-    this.endTime,
+    this.scheduledClass,
   });
 
   @override
@@ -32,6 +31,16 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
   Teacher? _selectedTeacher;
   String? _selectedModality;
   int _classCount = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pre-fill data from the scheduled class if it exists
+    if (widget.scheduledClass != null) {
+      _selectedTeacher = widget.scheduledClass!.teacher;
+      _selectedModality = widget.scheduledClass!.modality;
+    }
+  }
 
   void _submit() {
     final subjectProvider = Provider.of<SubjectProvider>(
@@ -48,12 +57,13 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
       teacherId: _selectedTeacher?.id,
       modality: _selectedModality,
       classCount: _classCount,
-      startTime: widget.startTime,
-      endTime: widget.endTime,
+      startTime: widget.scheduledClass?.startTime,
+      endTime: widget.scheduledClass?.endTime,
     );
 
     subjectProvider.markAttendance(newRecord);
-    Navigator.of(context).pop();
+    // Pop with a true value to indicate success
+    Navigator.of(context).pop(true);
   }
 
   @override
@@ -96,8 +106,10 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                     },
                     fieldViewBuilder:
                         (context, controller, focusNode, onFieldSubmitted) {
-                          _teacherController.text =
-                              _selectedTeacher?.name ?? '';
+                          // Use the initialValue from the scheduledClass to set the text
+                          if (_selectedTeacher != null) {
+                             controller.text = _selectedTeacher!.name;
+                          }
                           return TextFormField(
                             controller: controller,
                             focusNode: focusNode,
@@ -136,7 +148,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
             Text('Modality', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              initialValue: _selectedModality,
+              value: _selectedModality,
               decoration: const InputDecoration(
                 labelText: 'Select class type',
                 border: OutlineInputBorder(),

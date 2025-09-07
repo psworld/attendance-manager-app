@@ -10,7 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/attendance_record.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 12;
+  static const _databaseVersion = 13;
 
   // Table names
   static const tableSubjects = 'subjects';
@@ -71,7 +71,7 @@ class DatabaseHelper {
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     // This is a destructive migration. For a production app, you would use ALTER TABLE statements.
-    if (oldVersion < 12) {
+    if (oldVersion < 13) {
         await _dropAllTables(db);
         await _createAllTables(db);
     } else {
@@ -137,24 +137,6 @@ class DatabaseHelper {
     ''');
 
     batch.execute('''
-      CREATE TABLE $tableRecords (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        subjectId INTEGER NOT NULL,
-        timestamp TEXT NOT NULL,
-        status TEXT NOT NULL,
-        remark TEXT,
-        teacherId INTEGER,
-        modality TEXT,
-        classCount INTEGER NOT NULL DEFAULT 1,
-        objective TEXT,
-        startTime TEXT,
-        endTime TEXT,
-        FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
-        FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL
-      )
-    ''');
-
-    batch.execute('''
       CREATE TABLE $tableTimetable (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         subjectId INTEGER NOT NULL,
@@ -186,6 +168,28 @@ class DatabaseHelper {
         FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
         FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL,
         FOREIGN KEY (scheduleId) REFERENCES $tableSchedules (id) ON DELETE CASCADE
+      )
+    ''');
+
+    batch.execute('''
+      CREATE TABLE $tableRecords (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subjectId INTEGER NOT NULL,
+        timestamp TEXT NOT NULL,
+        status TEXT NOT NULL,
+        remark TEXT,
+        teacherId INTEGER,
+        modality TEXT,
+        classCount INTEGER NOT NULL DEFAULT 1,
+        objective TEXT,
+        startTime TEXT,
+        endTime TEXT,
+        timetableEntryId INTEGER,
+        scheduleExceptionId INTEGER,
+        FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
+        FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL,
+        FOREIGN KEY (timetableEntryId) REFERENCES $tableTimetable (id) ON DELETE SET NULL,
+        FOREIGN KEY (scheduleExceptionId) REFERENCES $tableScheduleExceptions (id) ON DELETE SET NULL
       )
     ''');
 

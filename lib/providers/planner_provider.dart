@@ -179,8 +179,20 @@ class PlannerProvider extends ChangeNotifier {
     final subjectMap = {for (var s in allSubjects) s.id: s};
     final teacherMap = {for (var t in allTeachers) t.id: t};
 
-    // Fetch records for the specific date to check against
     final recordsForDate = await _dbHelper!.getRecordsForDate(date);
+
+    // Also fetch today's records if we are checking a future date. This is a
+    // workaround for cases where attendance is marked in advance but incorrectly
+    // timestamped with DateTime.now(). This ensures the upcoming class is still
+    // correctly filtered from the list.
+    final today = DateTime.now();
+    final isCheckingToday = date.year == today.year && date.month == today.month && date.day == today.day;
+
+    List<AttendanceRecord> relevantRecords = List.of(recordsForDate);
+    if (!isCheckingToday) {
+      final recordsForToday = await _dbHelper!.getRecordsForDate(today);
+      relevantRecords.addAll(recordsForToday);
+    }
 
     final recurringEntries =
         await _dbHelper!.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
@@ -194,15 +206,16 @@ class PlannerProvider extends ChangeNotifier {
 
     final schedule = <ScheduledClassView>[];
 
-    // Check recurring entries
     for (final entry in recurringEntries) {
       if (cancelledIds.contains(entry.id)) continue;
 
-      bool alreadyRecorded = recordsForDate.any((record) => 
-        record.subjectId == entry.subjectId && 
-        record.startTime == entry.startTime && 
-        record.endTime == entry.endTime
-      );
+      // Check if a record exists, first by ID, then by fallback details for malformed records.
+      bool alreadyRecorded = relevantRecords.any((record) =>
+          (record.timetableEntryId != null && record.timetableEntryId == entry.id) ||
+          (record.timetableEntryId == null &&
+              record.subjectId == entry.subjectId &&
+              record.startTime == entry.startTime));
+
       if (alreadyRecorded) continue;
 
       if (subjectMap.containsKey(entry.subjectId)) {
@@ -219,17 +232,18 @@ class PlannerProvider extends ChangeNotifier {
       }
     }
 
-    // Check added exceptions
     for (final exception in exceptions) {
       if (exception.status == ExceptionStatus.added &&
           exception.subjectId != null &&
           subjectMap.containsKey(exception.subjectId)) {
-        
-        bool alreadyRecorded = recordsForDate.any((record) => 
-          record.subjectId == exception.subjectId && 
-          record.startTime == exception.startTime && 
-          record.endTime == exception.endTime
-        );
+        // Check if a record exists, first by ID, then by fallback details for malformed records.
+        bool alreadyRecorded = relevantRecords.any((record) =>
+            (record.scheduleExceptionId != null &&
+                record.scheduleExceptionId == exception.id) ||
+            (record.scheduleExceptionId == null &&
+                record.subjectId == exception.subjectId &&
+                record.startTime == exception.startTime));
+
         if (alreadyRecorded) continue;
 
         schedule.add(ScheduledClassView(

@@ -32,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // specifically when this screen is shown.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<SubjectProvider>().fetchTodaysRecords();
+      context.read<PlannerProvider>().loadInitialSchedule();
     });
   }
 
@@ -363,26 +364,43 @@ class _UpcomingClassCard extends StatelessWidget {
   final ScheduledClassView scheduledClass;
   const _UpcomingClassCard({required this.scheduledClass});
 
+  Future<void> _refreshAll(BuildContext context) async {
+    // This centralized refresh ensures both providers fetch the latest data from the DB,
+    // keeping the UI consistent after any attendance marking action.
+    final subjectProvider = context.read<SubjectProvider>();
+    final plannerProvider = context.read<PlannerProvider>();
+    await Future.wait([
+      subjectProvider.fetchTodaysRecords(),
+      plannerProvider.loadInitialSchedule(),
+    ]);
+  }
+
   void _markAttendance(
     BuildContext context,
     AttendanceStatus status,
   ) async {
     final subjectProvider = context.read<SubjectProvider>();
-    final plannerProvider = context.read<PlannerProvider>();
+
+    // Per user feedback, marking attendance for a future class should still create
+    // a record with today's timestamp, so it appears in "Recorded Today".
+    final recordTimestamp = DateTime.now();
 
     final record = AttendanceRecord(
       subjectId: scheduledClass.subject.id!,
-      timestamp: DateTime.now(),
+      timestamp: recordTimestamp,
       status: status,
       teacherId: scheduledClass.teacher?.id,
-      modality: scheduledClass.modality ?? 'Scheduled',
+      modality: scheduledClass.modality,
       startTime: scheduledClass.startTime,
       endTime: scheduledClass.endTime,
+      timetableEntryId: scheduledClass.timetableId,
+      scheduleExceptionId: scheduledClass.exceptionId,
     );
     await subjectProvider.markAttendance(record);
 
-    // This will now refetch the schedule and filter out the just-recorded class.
-    await plannerProvider.loadInitialSchedule();
+    if (context.mounted) {
+      await _refreshAll(context);
+    }
   }
 
   void _showMarkingScreen(BuildContext context, AttendanceStatus status) {
@@ -391,13 +409,16 @@ class _UpcomingClassCard extends StatelessWidget {
         builder: (_) => MarkAttendanceScreen(
           subject: scheduledClass.subject,
           status: status,
-          startTime: scheduledClass.startTime,
-          endTime: scheduledClass.endTime,
+          // Passing the whole object to pre-fill the form
+          scheduledClass: scheduledClass, 
         ),
       ),
     ).then((_) {
-      // After returning from the screen, refresh the planner
-      context.read<PlannerProvider>().loadInitialSchedule();
+      // When returning, always perform a full refresh to ensure UI consistency,
+      // regardless of what happened on the MarkAttendanceScreen.
+      if (context.mounted) {
+        _refreshAll(context);
+      }
     });
   }
 
