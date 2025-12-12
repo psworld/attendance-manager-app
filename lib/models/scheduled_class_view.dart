@@ -20,6 +20,12 @@ class ScheduledClassView {
   // Raw entry for editing
   final TimetableEntry? timetableEntry;
 
+  // Added class count to view model to support weighted attendance
+  final int classCount;
+
+  // Linked group ID
+  final String? groupId;
+
   ScheduledClassView({
     required this.date,
     required this.startTime,
@@ -30,5 +36,7 @@ class ScheduledClassView {
     this.timetableId,
     this.exceptionId,
     this.timetableEntry,
+    this.classCount = 1,
+    this.groupId,
   });
 }

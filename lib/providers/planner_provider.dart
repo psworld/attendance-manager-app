@@ -245,6 +245,8 @@ class PlannerProvider extends ChangeNotifier {
             timetableId: entry.id,
             modality: entry.modality,
             timetableEntry: entry,
+            classCount: entry.classCount,
+            groupId: entry.groupId,
           ),
         );
       }
@@ -287,6 +289,78 @@ class PlannerProvider extends ChangeNotifier {
     if (_dbHelper == null) return;
     await _dbHelper.insertTimetableEntry(entry);
     await loadInitialSchedule();
+  }
+
+  // Update multiple entries connected by a group ID
+  Future<void> updateGroupedTimetableEntries(
+    String groupId,
+    TimetableEntry templateEntry,
+    Set<int> selectedDays,
+  ) async {
+    if (_dbHelper == null) return;
+
+    // 1. Fetch existing entries for this group
+    final existingEntries = await _dbHelper.getTimetableEntriesByGroupId(
+      groupId,
+    );
+    final existingDays = existingEntries.map((e) => e.dayOfWeek).toSet();
+
+    // 2. Identify entries to DELETE (days in DB but not in selectedDays)
+    final daysToDelete = existingDays.difference(selectedDays);
+    for (final day in daysToDelete) {
+      final entryToDelete = existingEntries.firstWhere(
+        (e) => e.dayOfWeek == day,
+      );
+      if (entryToDelete.id != null) {
+        await _dbHelper.deleteTimetableEntry(entryToDelete.id!);
+      }
+    }
+
+    // 3. Identify entries to ADD (days in selectedDays but not in DB)
+    final daysToAdd = selectedDays.difference(existingDays);
+    for (final day in daysToAdd) {
+      final newEntry = TimetableEntry(
+        subjectId: templateEntry.subjectId,
+        dayOfWeek: day,
+        startTime: templateEntry.startTime,
+        endTime: templateEntry.endTime,
+        teacherId: templateEntry.teacherId,
+        modality: templateEntry.modality,
+        scheduleId: templateEntry.scheduleId,
+        classCount: templateEntry.classCount,
+        groupId: groupId,
+      );
+      await _dbHelper.insertTimetableEntry(newEntry);
+    }
+
+    // 4. Identify entries to UPDATE (days in both)
+    final daysToUpdate = selectedDays.intersection(existingDays);
+    for (final day in daysToUpdate) {
+      final existingEntry = existingEntries.firstWhere(
+        (e) => e.dayOfWeek == day,
+      );
+      final updatedEntry = TimetableEntry(
+        id: existingEntry.id,
+        subjectId: templateEntry.subjectId,
+        dayOfWeek: day,
+        startTime: templateEntry.startTime,
+        endTime: templateEntry.endTime,
+        teacherId: templateEntry.teacherId,
+        modality: templateEntry.modality,
+        scheduleId: templateEntry.scheduleId,
+        classCount: templateEntry.classCount,
+        groupId: groupId,
+      );
+      await _dbHelper.updateTimetableEntry(updatedEntry);
+    }
+
+    await loadInitialSchedule();
+  }
+
+  // Get sibling entries for a group ID
+  Future<List<TimetableEntry>> getSiblingEntries(String groupId) async {
+    if (_dbHelper == null) return [];
+    return await _dbHelper.getTimetableEntriesByGroupId(groupId);
   }
 
   Future<void> updateTimetableEntry(TimetableEntry entry) async {

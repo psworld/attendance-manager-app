@@ -7,6 +7,8 @@ class TimetableEntry {
   final int? teacherId;
   final String? modality;
   final int scheduleId;
+  final int classCount;
+  final String? groupId;
 
   TimetableEntry({
     this.id,
@@ -17,6 +19,8 @@ class TimetableEntry {
     required this.scheduleId,
     this.teacherId,
     this.modality,
+    this.classCount = 1,
+    this.groupId,
   });
 
   Map<String, dynamic> toMap() {
@@ -29,6 +33,8 @@ class TimetableEntry {
       'teacherId': teacherId,
       'modality': modality,
       'scheduleId': scheduleId,
+      'classCount': classCount,
+      'groupId': groupId,
     };
   }
 
@@ -42,6 +48,8 @@ class TimetableEntry {
       teacherId: map['teacherId'],
       modality: map['modality'],
       scheduleId: map['scheduleId'] ?? 1, // Default to 1 for old data
+      classCount: map['classCount'] ?? 1,
+      groupId: map['groupId'],
     );
   }
 }

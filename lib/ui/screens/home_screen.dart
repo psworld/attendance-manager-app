@@ -556,6 +556,7 @@ class _UpcomingClassCard extends StatelessWidget {
       endTime: scheduledClass.endTime,
       timetableEntryId: scheduledClass.timetableId,
       scheduleExceptionId: scheduledClass.exceptionId,
+      classCount: scheduledClass.classCount,
     );
     await subjectProvider.markAttendance(record);
 

@@ -33,12 +33,13 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
   // Form fields
   int? _selectedDepartmentId;
   int? _selectedSubjectId;
-  int _dayOfWeek = 1;
+  Set<int> _selectedDays = {1}; // Changed to Set for multiple selection
   DateTime _oneOffDate = DateTime.now();
   TimeOfDay _startTime = const TimeOfDay(hour: 9, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 10, minute: 0);
   int? _selectedTeacherId;
   String? _selectedModality;
+  int _classCount = 1;
 
   @override
   void initState() {
@@ -49,7 +50,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
       _scheduleType = ScheduleType.recurring;
 
       _selectedSubjectId = entry.subjectId;
-      _dayOfWeek = entry.dayOfWeek;
+      _selectedDays = {entry.dayOfWeek};
       _startTime = TimeOfDay(
         hour: int.parse(entry.startTime.split(':')[0]),
         minute: int.parse(entry.startTime.split(':')[1]),
@@ -60,10 +61,26 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
       );
       _selectedTeacherId = entry.teacherId;
       _selectedModality = entry.modality;
+      _classCount = entry.classCount;
 
       // Pre-fill department based on subject
       final subjectProvider = context.read<SubjectProvider>();
       final teacherProvider = context.read<TeacherProvider>();
+      final plannerProvider = context.read<PlannerProvider>();
+
+      // Load linked days if part of a group
+      if (entry.groupId != null) {
+        plannerProvider.getSiblingEntries(entry.groupId!).then((siblings) {
+          if (mounted) {
+            setState(() {
+              _selectedDays = siblings.map((e) => e.dayOfWeek).toSet();
+              // Ensure current day is included (it should be)
+              _selectedDays.add(entry.dayOfWeek);
+            });
+          }
+        });
+      }
+
       try {
         final subject = subjectProvider.subjects.firstWhere(
           (s) => s.id == entry.subjectId,
@@ -83,6 +100,13 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
         // Subject might not exist, handle gracefully
       }
     }
+  }
+
+  String _generateGroupId() {
+    // Simple unique ID generator using timestamp and random suffix
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final random = (now % 10000) + 1;
+    return 'group_${now}_$random';
   }
 
   Future<void> _selectTime(BuildContext context, bool isStartTime) async {
@@ -115,9 +139,8 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (widget.scheduleId == null && widget.timetableEntry == null) {
-      // This should not happen if the UI is correct
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Error: No active schedule selected.')),
       );
@@ -125,6 +148,13 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
     }
 
     if (_formKey.currentState!.validate()) {
+      if (_scheduleType == ScheduleType.recurring && _selectedDays.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select at least one day.')),
+        );
+        return;
+      }
+
       _formKey.currentState!.save();
       final planner = context.read<PlannerProvider>();
       final navigator = Navigator.of(context);
@@ -135,20 +165,105 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
           '${_endTime.hour.toString().padLeft(2, '0')}:${_endTime.minute.toString().padLeft(2, '0')}';
 
       if (_scheduleType == ScheduleType.recurring) {
-        final entry = TimetableEntry(
-          id: widget.timetableEntry?.id,
-          subjectId: _selectedSubjectId!,
-          dayOfWeek: _dayOfWeek,
-          startTime: startTimeStr,
-          endTime: endTimeStr,
-          teacherId: _selectedTeacherId,
-          modality: _selectedModality,
-          scheduleId: widget.timetableEntry?.scheduleId ?? widget.scheduleId!,
-        );
-        if (entry.id == null) {
-          planner.addTimetableEntry(entry);
+        // 1. EDITING existing entry
+        if (widget.timetableEntry != null) {
+          final currentEntry = widget.timetableEntry!;
+
+          if (currentEntry.groupId != null) {
+            // Case A: Entry is already part of a group -> Update Group
+            final templateEntry = TimetableEntry(
+              subjectId: _selectedSubjectId!,
+              dayOfWeek: 0, // Placeholder
+              startTime: startTimeStr,
+              endTime: endTimeStr,
+              teacherId: _selectedTeacherId,
+              modality: _selectedModality,
+              scheduleId: currentEntry.scheduleId,
+              classCount: _classCount,
+            );
+            await planner.updateGroupedTimetableEntries(
+              currentEntry.groupId!,
+              templateEntry,
+              _selectedDays,
+            );
+          } else {
+            // Case B: Entry has NO group (legacy or single).
+            if (_selectedDays.length > 1) {
+              // User selected multiple days -> Create a NEW GROUP
+              final groupId = _generateGroupId();
+
+              // Reuse logic: "Update group" effectively handles new days and removing old ones if we pretend they are linked
+              // For single entry becoming group, we can just treat it as a new group creation for all selected days,
+              // but we must be careful with the ID of the current one.
+
+              // Strategy: Update current entry to add groupId, then use updateGrouped logic.
+              await planner.updateTimetableEntry(
+                TimetableEntry(
+                  id: currentEntry.id,
+                  subjectId: currentEntry.subjectId,
+                  dayOfWeek: currentEntry.dayOfWeek,
+                  startTime: currentEntry.startTime,
+                  endTime: currentEntry.endTime,
+                  teacherId: currentEntry.teacherId,
+                  modality: currentEntry.modality,
+                  scheduleId: currentEntry.scheduleId,
+                  classCount: currentEntry.classCount,
+                  groupId: groupId,
+                ),
+              );
+
+              final templateEntry = TimetableEntry(
+                subjectId: _selectedSubjectId!,
+                dayOfWeek: 0, // Placeholder
+                startTime: startTimeStr,
+                endTime: endTimeStr,
+                teacherId: _selectedTeacherId,
+                modality: _selectedModality,
+                scheduleId: currentEntry.scheduleId,
+                classCount: _classCount,
+              );
+              await planner.updateGroupedTimetableEntries(
+                groupId,
+                templateEntry,
+                _selectedDays,
+              );
+            } else {
+              // Standard single entry update (moves day if changed)
+              final entry = TimetableEntry(
+                id: currentEntry.id,
+                subjectId: _selectedSubjectId!,
+                dayOfWeek: _selectedDays.first,
+                startTime: startTimeStr,
+                endTime: endTimeStr,
+                teacherId: _selectedTeacherId,
+                modality: _selectedModality,
+                scheduleId: currentEntry.scheduleId,
+                classCount: _classCount,
+                // groupId remains null
+              );
+              await planner.updateTimetableEntry(entry);
+            }
+          }
         } else {
-          planner.updateTimetableEntry(entry);
+          // 2. CREATING new entry/entries
+          // Always assign a group ID if multiple days, or even for single day to future-proof linkage
+          // Decision: Always assign group ID for recurring entries to create consistent behavior
+          final groupId = _generateGroupId();
+
+          for (final day in _selectedDays) {
+            final entry = TimetableEntry(
+              subjectId: _selectedSubjectId!,
+              dayOfWeek: day,
+              startTime: startTimeStr,
+              endTime: endTimeStr,
+              teacherId: _selectedTeacherId,
+              modality: _selectedModality,
+              scheduleId: widget.scheduleId!,
+              classCount: _classCount,
+              groupId: groupId,
+            );
+            await planner.addTimetableEntry(entry);
+          }
         }
       } else {
         final exception = ScheduleException(
@@ -161,7 +276,7 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
           modality: _selectedModality,
           scheduleId: widget.scheduleId!,
         );
-        planner.addScheduleException(exception);
+        await planner.addScheduleException(exception);
       }
       navigator.pop();
     }
@@ -284,22 +399,45 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
               ),
               const SizedBox(height: 16),
               if (_scheduleType == ScheduleType.recurring)
-                DropdownButtonFormField<int>(
-                  initialValue: _dayOfWeek,
-                  decoration: const InputDecoration(
-                    labelText: 'Day of Week',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('Monday')),
-                    DropdownMenuItem(value: 2, child: Text('Tuesday')),
-                    DropdownMenuItem(value: 3, child: Text('Wednesday')),
-                    DropdownMenuItem(value: 4, child: Text('Thursday')),
-                    DropdownMenuItem(value: 5, child: Text('Friday')),
-                    DropdownMenuItem(value: 6, child: Text('Saturday')),
-                    DropdownMenuItem(value: 7, child: Text('Sunday')),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Repeat on:', style: TextStyle(fontSize: 14)),
+                    const SizedBox(height: 8),
+                    ToggleButtons(
+                      isSelected: List.generate(
+                        7,
+                        (index) => _selectedDays.contains(index + 1),
+                      ),
+                      onPressed: (index) {
+                        setState(() {
+                          final day = index + 1;
+                          if (_selectedDays.contains(day)) {
+                            if (_selectedDays.length > 1) {
+                              _selectedDays.remove(day);
+                            }
+                          } else {
+                            _selectedDays.add(day);
+                          }
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      // Compact constraints for mobile
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
+                      children: const [
+                        Text('M'),
+                        Text('T'),
+                        Text('W'),
+                        Text('T'),
+                        Text('F'),
+                        Text('S'),
+                        Text('S'),
+                      ],
+                    ),
                   ],
-                  onChanged: (value) => setState(() => _dayOfWeek = value!),
                 )
               else
                 ListTile(
@@ -346,17 +484,42 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
                 ],
               ),
               const SizedBox(height: 16),
+              TextFormField(
+                initialValue: _classCount.toString(),
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Class Count',
+                  border: OutlineInputBorder(),
+                  helperText: 'How many classes does this count as?',
+                ),
+                onSaved: (value) {
+                  if (value != null) {
+                    _classCount = int.tryParse(value) ?? 1;
+                  }
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) return 'Required';
+                  final n = int.tryParse(value);
+                  if (n == null || n < 1) return 'Must be >= 1';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
               DropdownButtonFormField<int?>(
                 initialValue: _selectedTeacherId,
                 decoration: const InputDecoration(
                   labelText: 'Teacher (Optional)',
                   border: OutlineInputBorder(),
                 ),
-                items: filteredTeachers
-                    .map<DropdownMenuItem<int?>>(
-                      (t) => DropdownMenuItem(value: t.id, child: Text(t.name)),
-                    )
-                    .toList(),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('None', style: TextStyle(color: Colors.grey)),
+                  ),
+                  ...filteredTeachers.map<DropdownMenuItem<int?>>(
+                    (t) => DropdownMenuItem(value: t.id, child: Text(t.name)),
+                  ),
+                ],
                 onChanged: (value) =>
                     setState(() => _selectedTeacherId = value),
               ),
@@ -367,9 +530,15 @@ class _AddEditScheduleDialogState extends State<AddEditScheduleDialog> {
                   labelText: 'Modality (Optional)',
                   border: OutlineInputBorder(),
                 ),
-                items: modalitySuggestions
-                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                    .toList(),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('None', style: TextStyle(color: Colors.grey)),
+                  ),
+                  ...modalitySuggestions.map(
+                    (m) => DropdownMenuItem(value: m, child: Text(m)),
+                  ),
+                ],
                 onChanged: (value) => setState(() => _selectedModality = value),
               ),
               const SizedBox(height: 24),

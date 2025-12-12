@@ -14,9 +14,11 @@ class ScheduleScreen extends StatelessWidget {
     final planner = context.watch<PlannerProvider>();
     final schedules = planner.schedules;
     final activeScheduleId = planner.activeScheduleId;
+    final initialIndex = DateTime.now().weekday - 1;
 
     return DefaultTabController(
       length: 7,
+      initialIndex: initialIndex,
       child: Scaffold(
         appBar: AppBar(
           title: schedules.isEmpty
@@ -31,8 +33,10 @@ class ScheduleScreen extends StatelessWidget {
                     },
                     items: schedules
                         .map(
-                          (s) =>
-                              DropdownMenuItem(value: s.id, child: Text(s.name)),
+                          (s) => DropdownMenuItem(
+                            value: s.id,
+                            child: Text(s.name),
+                          ),
                         )
                         .toList(),
                   ),

@@ -10,7 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/attendance_record.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 14;
+  static const _databaseVersion = 16;
 
   // Table names
   static const tableSubjects = 'subjects';
@@ -84,6 +84,14 @@ class DatabaseHelper {
         'ALTER TABLE $tableSubjects ADD COLUMN includeCancelledInCalculation INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (oldVersion < 15) {
+      await db.execute(
+        'ALTER TABLE $tableTimetable ADD COLUMN classCount INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+    if (oldVersion < 16) {
+      await db.execute('ALTER TABLE $tableTimetable ADD COLUMN groupId TEXT');
+    }
   }
 
   Future<void> _dropAllTables(Database db) async {
@@ -155,6 +163,8 @@ class DatabaseHelper {
         teacherId INTEGER,
         modality TEXT,
         scheduleId INTEGER NOT NULL,
+        classCount INTEGER NOT NULL DEFAULT 1,
+        groupId TEXT,
         FOREIGN KEY (subjectId) REFERENCES $tableSubjects (id) ON DELETE CASCADE,
         FOREIGN KEY (teacherId) REFERENCES $tableTeachers (id) ON DELETE SET NULL,
         FOREIGN KEY (scheduleId) REFERENCES $tableSchedules (id) ON DELETE CASCADE
@@ -446,6 +456,20 @@ class DatabaseHelper {
   Future<int> deleteTimetableEntry(int id) async {
     Database db = await database;
     return await db.delete(tableTimetable, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<TimetableEntry>> getTimetableEntriesByGroupId(
+    String groupId,
+  ) async {
+    Database db = await database;
+    final res = await db.query(
+      tableTimetable,
+      where: 'groupId = ?',
+      whereArgs: [groupId],
+    );
+    return res.isNotEmpty
+        ? res.map((e) => TimetableEntry.fromMap(e)).toList()
+        : [];
   }
 
   Future<List<TimetableEntry>> getTimetableEntriesForDay(
