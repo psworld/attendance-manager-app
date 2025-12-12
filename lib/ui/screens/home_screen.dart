@@ -435,9 +435,13 @@ class _RecordedTodayCard extends StatelessWidget {
                   Icon(
                     record.status == AttendanceStatus.attended
                         ? Icons.check_circle
+                        : record.status == AttendanceStatus.canceled
+                        ? Icons.cancel_outlined
                         : Icons.cancel,
                     color: record.status == AttendanceStatus.attended
                         ? Colors.green
+                        : record.status == AttendanceStatus.canceled
+                        ? Colors.grey
                         : Colors.red,
                   ),
                   const SizedBox(width: 8),
@@ -755,6 +759,19 @@ class _UpcomingClassCard extends StatelessWidget {
                     label: const Text('Missed'),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.red.shade700,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: () =>
+                        _markAttendance(context, AttendanceStatus.canceled),
+                    onLongPress: () =>
+                        _showMarkingScreen(context, AttendanceStatus.canceled),
+                    icon: const Icon(Icons.block),
+                    label: const Text('Canceled'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.grey.shade700,
                       foregroundColor: Colors.white,
                     ),
                   ),

@@ -118,6 +118,14 @@ class _OverallStatsCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final classesToAttend = subject.classesToAttendToMeetGoal;
 
+    int effectiveAttended = subject.attendedClasses;
+    int effectiveTotal = subject.totalClasses;
+
+    if (subject.includeCancelledInCalculation) {
+      effectiveAttended += subject.canceledClasses;
+      effectiveTotal += subject.canceledClasses;
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -162,26 +170,40 @@ class _OverallStatsCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.check_circle, color: Colors.green),
               title: const Text('Attended'),
-              trailing: Text(
-                '${subject.attendedClasses}',
-                style: textTheme.bodyLarge,
-              ),
+              trailing: Text('$effectiveAttended', style: textTheme.bodyLarge),
             ),
             ListTile(
               leading: const Icon(Icons.cancel, color: Colors.red),
               title: const Text('Missed'),
               trailing: Text(
-                '${subject.totalClasses - subject.attendedClasses}',
+                '${effectiveTotal - effectiveAttended}',
                 style: textTheme.bodyLarge,
               ),
             ),
             ListTile(
               leading: const Icon(Icons.functions),
               title: const Text('Total'),
+              trailing: Text('$effectiveTotal', style: textTheme.bodyLarge),
+            ),
+            ListTile(
+              leading: const Icon(Icons.block, color: Colors.grey),
+              title: const Text('Canceled'),
               trailing: Text(
-                '${subject.totalClasses}',
+                '${subject.canceledClasses}',
                 style: textTheme.bodyLarge,
               ),
+            ),
+            SwitchListTile(
+              title: const Text('Include cancelled classes in calculation'),
+              value: subject.includeCancelledInCalculation,
+              onChanged: (value) {
+                final updatedSubject = Subject.fromMap(subject.toMap());
+                updatedSubject.includeCancelledInCalculation = value;
+                context
+                    .read<SubjectProvider>()
+                    .updateSubject(updatedSubject)
+                    .then((_) => onUpdate());
+              },
             ),
             const Divider(),
             if (classesToAttend > 0)
@@ -298,12 +320,14 @@ class _EditOverallStatsDialogState extends State<_EditOverallStatsDialog> {
   final _formKey = GlobalKey<FormState>();
   late int _attendedClasses;
   late int _totalClasses;
+  late int _canceledClasses;
 
   @override
   void initState() {
     super.initState();
     _attendedClasses = widget.subject.attendedClasses;
     _totalClasses = widget.subject.totalClasses;
+    _canceledClasses = widget.subject.canceledClasses;
   }
 
   void _submit() {
@@ -314,6 +338,7 @@ class _EditOverallStatsDialogState extends State<_EditOverallStatsDialog> {
       final updatedSubject = Subject.fromMap(widget.subject.toMap());
       updatedSubject.attendedClasses = _attendedClasses;
       updatedSubject.totalClasses = _totalClasses;
+      updatedSubject.canceledClasses = _canceledClasses;
 
       subjectProvider.updateSubject(updatedSubject).then((_) {
         widget.onUpdate(); // Trigger refresh on the parent screen
@@ -371,6 +396,27 @@ class _EditOverallStatsDialogState extends State<_EditOverallStatsDialog> {
                   return 'Must be a positive number';
                 } else if (total < attended) {
                   return 'Total cannot be less than attended';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              initialValue: _canceledClasses.toString(),
+              decoration: const InputDecoration(
+                labelText: 'Canceled Classes',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onSaved: (value) => _canceledClasses = int.parse(value ?? '0'),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Cannot be empty';
+                }
+                final canceled = int.tryParse(value) ?? -1;
+                if (canceled < 0) {
+                  return 'Must be a positive number';
                 }
                 return null;
               },

@@ -70,8 +70,29 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
   Widget build(BuildContext context) {
     final teacherProvider = Provider.of<TeacherProvider>(context);
     final isAttended = widget.status == AttendanceStatus.attended;
-    final title = isAttended ? 'Mark Attended' : 'Mark Missed';
-    final buttonText = isAttended ? 'Confirm Attendance' : 'Confirm Absence';
+    final isCanceled = widget.status == AttendanceStatus.canceled;
+
+    String title;
+    String buttonText;
+    Color buttonColor;
+    Color buttonTextColor;
+
+    if (isAttended) {
+      title = 'Mark Attended';
+      buttonText = 'Confirm Attendance';
+      buttonColor = Colors.green.shade700;
+      buttonTextColor = Colors.white;
+    } else if (isCanceled) {
+      title = 'Mark Canceled';
+      buttonText = 'Confirm Cancellation';
+      buttonColor = Colors.grey.shade700;
+      buttonTextColor = Colors.white;
+    } else {
+      title = 'Mark Missed';
+      buttonText = 'Confirm Absence';
+      buttonColor = Theme.of(context).colorScheme.error;
+      buttonTextColor = Theme.of(context).colorScheme.onError;
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text('$title for ${widget.subject.name}')),
@@ -239,12 +260,8 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
           child: FilledButton(
             onPressed: _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: isAttended
-                  ? Colors.green.shade700
-                  : Theme.of(context).colorScheme.error,
-              foregroundColor: isAttended
-                  ? Colors.white
-                  : Theme.of(context).colorScheme.onError,
+              backgroundColor: buttonColor,
+              foregroundColor: buttonTextColor,
             ),
             child: Text(buttonText),
           ),

@@ -2,7 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'attendance_record.g.dart';
 
-enum AttendanceStatus { attended, missed }
+enum AttendanceStatus { attended, missed, canceled }
 
 @JsonSerializable()
 class AttendanceRecord {

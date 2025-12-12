@@ -479,9 +479,13 @@ class _RecordListItem extends StatelessWidget {
                   Icon(
                     record.status == AttendanceStatus.attended
                         ? Icons.check_circle
+                        : record.status == AttendanceStatus.canceled
+                        ? Icons.cancel_outlined
                         : Icons.cancel,
                     color: record.status == AttendanceStatus.attended
                         ? Colors.green.shade600
+                        : record.status == AttendanceStatus.canceled
+                        ? Colors.grey.shade600
                         : Colors.red.shade600,
                   ),
                   const SizedBox(width: 12),

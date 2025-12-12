@@ -67,9 +67,13 @@ class SubjectProvider extends ChangeNotifier {
     if (_dbHelper == null) return;
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
 
-    subject.totalClasses += record.classCount;
-    if (record.status == AttendanceStatus.attended) {
-      subject.attendedClasses += record.classCount;
+    if (record.status == AttendanceStatus.canceled) {
+      subject.canceledClasses += record.classCount;
+    } else {
+      subject.totalClasses += record.classCount;
+      if (record.status == AttendanceStatus.attended) {
+        subject.attendedClasses += record.classCount;
+      }
     }
 
     await _subjectRepository.updateSubject(subject);
@@ -88,34 +92,54 @@ class SubjectProvider extends ChangeNotifier {
       final subject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
 
       // Revert old values
-      subject.totalClasses -= oldRecord.classCount;
-      if (oldRecord.status == AttendanceStatus.attended) {
-        subject.attendedClasses -= oldRecord.classCount;
+      if (oldRecord.status == AttendanceStatus.canceled) {
+        subject.canceledClasses -= oldRecord.classCount;
+      } else {
+        subject.totalClasses -= oldRecord.classCount;
+        if (oldRecord.status == AttendanceStatus.attended) {
+          subject.attendedClasses -= oldRecord.classCount;
+        }
       }
 
       // Apply new values
-      subject.totalClasses += newRecord.classCount;
-      if (newRecord.status == AttendanceStatus.attended) {
-        subject.attendedClasses += newRecord.classCount;
+      if (newRecord.status == AttendanceStatus.canceled) {
+        subject.canceledClasses += newRecord.classCount;
+      } else {
+        subject.totalClasses += newRecord.classCount;
+        if (newRecord.status == AttendanceStatus.attended) {
+          subject.attendedClasses += newRecord.classCount;
+        }
       }
 
       await _subjectRepository.updateSubject(subject);
-    } 
+    }
     // Case 2: The subject HAS changed.
     else {
-      final oldSubject = _subjects.firstWhere((s) => s.id == oldRecord.subjectId);
-      final newSubject = _subjects.firstWhere((s) => s.id == newRecord.subjectId);
+      final oldSubject = _subjects.firstWhere(
+        (s) => s.id == oldRecord.subjectId,
+      );
+      final newSubject = _subjects.firstWhere(
+        (s) => s.id == newRecord.subjectId,
+      );
 
       // Revert stats from the old subject
-      oldSubject.totalClasses -= oldRecord.classCount;
-      if (oldRecord.status == AttendanceStatus.attended) {
-        oldSubject.attendedClasses -= oldRecord.classCount;
+      if (oldRecord.status == AttendanceStatus.canceled) {
+        oldSubject.canceledClasses -= oldRecord.classCount;
+      } else {
+        oldSubject.totalClasses -= oldRecord.classCount;
+        if (oldRecord.status == AttendanceStatus.attended) {
+          oldSubject.attendedClasses -= oldRecord.classCount;
+        }
       }
 
       // Apply stats to the new subject
-      newSubject.totalClasses += newRecord.classCount;
-      if (newRecord.status == AttendanceStatus.attended) {
-        newSubject.attendedClasses += newRecord.classCount;
+      if (newRecord.status == AttendanceStatus.canceled) {
+        newSubject.canceledClasses += newRecord.classCount;
+      } else {
+        newSubject.totalClasses += newRecord.classCount;
+        if (newRecord.status == AttendanceStatus.attended) {
+          newSubject.attendedClasses += newRecord.classCount;
+        }
       }
 
       // Update both subjects in the database
@@ -126,7 +150,6 @@ class SubjectProvider extends ChangeNotifier {
     await _dbHelper.updateRecord(newRecord);
     await fetchSubjects(); // This refreshes everything
   }
-
 
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
     if (_dbHelper == null) return [];
@@ -141,9 +164,13 @@ class SubjectProvider extends ChangeNotifier {
   Future<void> deleteRecord(AttendanceRecord record) async {
     if (_dbHelper == null) return;
     final subject = _subjects.firstWhere((s) => s.id == record.subjectId);
-    subject.totalClasses -= record.classCount;
-    if (record.status == AttendanceStatus.attended) {
-      subject.attendedClasses -= record.classCount;
+    if (record.status == AttendanceStatus.canceled) {
+      subject.canceledClasses -= record.classCount;
+    } else {
+      subject.totalClasses -= record.classCount;
+      if (record.status == AttendanceStatus.attended) {
+        subject.attendedClasses -= record.classCount;
+      }
     }
     await _dbHelper.deleteRecord(record.id!);
     await _subjectRepository.updateSubject(subject);

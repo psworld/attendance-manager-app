@@ -10,7 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/attendance_record.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 13;
+  static const _databaseVersion = 14;
 
   // Table names
   static const tableSubjects = 'subjects';
@@ -49,8 +49,9 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDatabase() async {
-    final path =
-        kIsWeb ? _databaseName : join(await getDatabasesPath(), _databaseName);
+    final path = kIsWeb
+        ? _databaseName
+        : join(await getDatabasesPath(), _databaseName);
 
     return await openDatabase(
       path,
@@ -72,10 +73,16 @@ class DatabaseHelper {
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     // This is a destructive migration. For a production app, you would use ALTER TABLE statements.
     if (oldVersion < 13) {
-        await _dropAllTables(db);
-        await _createAllTables(db);
-    } else {
-      // Future migration logic would go here
+      await _dropAllTables(db);
+      await _createAllTables(db);
+    }
+    if (oldVersion < 14) {
+      await db.execute(
+        'ALTER TABLE $tableSubjects ADD COLUMN canceledClasses INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE $tableSubjects ADD COLUMN includeCancelledInCalculation INTEGER NOT NULL DEFAULT 0',
+      );
     }
   }
 
@@ -130,6 +137,8 @@ class DatabaseHelper {
         departmentId INTEGER NOT NULL,
         attendedClasses INTEGER NOT NULL DEFAULT 0,
         totalClasses INTEGER NOT NULL DEFAULT 0,
+        canceledClasses INTEGER NOT NULL DEFAULT 0,
+        includeCancelledInCalculation INTEGER NOT NULL DEFAULT 0,
         requiredPercentage INTEGER NOT NULL DEFAULT 75,
         UNIQUE (name, departmentId),
         FOREIGN KEY (departmentId) REFERENCES $tableDepartments (id) ON DELETE CASCADE
@@ -197,13 +206,27 @@ class DatabaseHelper {
       CREATE TABLE $tableModalitySuggestions (name TEXT PRIMARY KEY)
     ''');
 
-    batch.execute('CREATE INDEX idx_teachers_departmentId ON $tableTeachers(departmentId)');
-    batch.execute('CREATE INDEX idx_subjects_departmentId ON $tableSubjects(departmentId)');
-    batch.execute('CREATE INDEX idx_records_subjectId ON $tableRecords(subjectId)');
-    batch.execute('CREATE INDEX idx_records_timestamp ON $tableRecords(timestamp)');
-    batch.execute('CREATE INDEX idx_timetable_subjectId ON $tableTimetable(subjectId)');
-    batch.execute('CREATE INDEX idx_timetable_scheduleId ON $tableTimetable(scheduleId)');
-    batch.execute('CREATE INDEX idx_schedule_exceptions_scheduleId ON $tableScheduleExceptions(scheduleId)');
+    batch.execute(
+      'CREATE INDEX idx_teachers_departmentId ON $tableTeachers(departmentId)',
+    );
+    batch.execute(
+      'CREATE INDEX idx_subjects_departmentId ON $tableSubjects(departmentId)',
+    );
+    batch.execute(
+      'CREATE INDEX idx_records_subjectId ON $tableRecords(subjectId)',
+    );
+    batch.execute(
+      'CREATE INDEX idx_records_timestamp ON $tableRecords(timestamp)',
+    );
+    batch.execute(
+      'CREATE INDEX idx_timetable_subjectId ON $tableTimetable(subjectId)',
+    );
+    batch.execute(
+      'CREATE INDEX idx_timetable_scheduleId ON $tableTimetable(scheduleId)',
+    );
+    batch.execute(
+      'CREATE INDEX idx_schedule_exceptions_scheduleId ON $tableScheduleExceptions(scheduleId)',
+    );
 
     batch.insert(tableSchedules, {'name': 'Default Schedule', 'isEditable': 0});
 
@@ -211,30 +234,63 @@ class DatabaseHelper {
   }
 
   Future<int> _findOrCreateDepartment(Transaction txn, String name) async {
-    var result = await txn.query(tableDepartments, columns: ['id'], where: 'name = ?', whereArgs: [name]);
+    var result = await txn.query(
+      tableDepartments,
+      columns: ['id'],
+      where: 'name = ?',
+      whereArgs: [name],
+    );
     if (result.isNotEmpty) {
       return result.first['id'] as int;
     }
-    return await txn.insert(tableDepartments, {'name': name}, conflictAlgorithm: ConflictAlgorithm.ignore);
+    return await txn.insert(tableDepartments, {
+      'name': name,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
-  Future<int> _findOrCreateSubject(Transaction txn, String name, int departmentId) async {
-    var result = await txn.query(tableSubjects, columns: ['id'], where: 'name = ? AND departmentId = ?', whereArgs: [name, departmentId]);
-     if (result.isNotEmpty) {
+  Future<int> _findOrCreateSubject(
+    Transaction txn,
+    String name,
+    int departmentId,
+  ) async {
+    var result = await txn.query(
+      tableSubjects,
+      columns: ['id'],
+      where: 'name = ? AND departmentId = ?',
+      whereArgs: [name, departmentId],
+    );
+    if (result.isNotEmpty) {
       return result.first['id'] as int;
     }
-    return await txn.insert(tableSubjects, {'name': name, 'departmentId': departmentId, 'attendedClasses': 0, 'totalClasses': 0, 'requiredPercentage': 75}, conflictAlgorithm: ConflictAlgorithm.ignore);
+    return await txn.insert(tableSubjects, {
+      'name': name,
+      'departmentId': departmentId,
+      'attendedClasses': 0,
+      'totalClasses': 0,
+      'canceledClasses': 0,
+      'includeCancelledInCalculation': 0,
+      'requiredPercentage': 75,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> copyCloudSchedule(CloudScheduleTemplate template) async {
     final db = await database;
 
     await db.transaction((txn) async {
-      final newScheduleId = await txn.insert(tableSchedules, {'name': '${template.schedule.name} (copy)'});
+      final newScheduleId = await txn.insert(tableSchedules, {
+        'name': '${template.schedule.name} (copy)',
+      });
 
       for (final entryTemplate in template.entries) {
-        final deptId = await _findOrCreateDepartment(txn, entryTemplate.departmentName);
-        final subjectId = await _findOrCreateSubject(txn, entryTemplate.subjectName, deptId);
+        final deptId = await _findOrCreateDepartment(
+          txn,
+          entryTemplate.departmentName,
+        );
+        final subjectId = await _findOrCreateSubject(
+          txn,
+          entryTemplate.subjectName,
+          deptId,
+        );
 
         final newEntry = TimetableEntry(
           subjectId: subjectId,
@@ -255,21 +311,51 @@ class DatabaseHelper {
 
   Future<int> updateRecord(AttendanceRecord record) async {
     Database db = await database;
-    return await db.update(tableRecords, record.toMap(), where: 'id = ?', whereArgs: [record.id]);
+    return await db.update(
+      tableRecords,
+      record.toMap(),
+      where: 'id = ?',
+      whereArgs: [record.id],
+    );
   }
 
   Future<List<AttendanceRecord>> getRecordsForSubject(int subjectId) async {
     Database db = await database;
-    final res = await db.query(tableRecords, where: 'subjectId = ?', whereArgs: [subjectId], orderBy: 'timestamp DESC');
-    return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
+    final res = await db.query(
+      tableRecords,
+      where: 'subjectId = ?',
+      whereArgs: [subjectId],
+      orderBy: 'timestamp DESC',
+    );
+    return res.isNotEmpty
+        ? res.map((c) => AttendanceRecord.fromMap(c)).toList()
+        : [];
   }
 
   Future<List<AttendanceRecord>> getRecordsForDate(DateTime date) async {
     Database db = await database;
-    final startOfDay = DateTime(date.year, date.month, date.day).toIso8601String();
-    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).toIso8601String();
-    final res = await db.query(tableRecords, where: 'timestamp BETWEEN ? AND ?', whereArgs: [startOfDay, endOfDay], orderBy: 'timestamp ASC');
-    return res.isNotEmpty ? res.map((c) => AttendanceRecord.fromMap(c)).toList() : [];
+    final startOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).toIso8601String();
+    final endOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      23,
+      59,
+      59,
+    ).toIso8601String();
+    final res = await db.query(
+      tableRecords,
+      where: 'timestamp BETWEEN ? AND ?',
+      whereArgs: [startOfDay, endOfDay],
+      orderBy: 'timestamp ASC',
+    );
+    return res.isNotEmpty
+        ? res.map((c) => AttendanceRecord.fromMap(c)).toList()
+        : [];
   }
 
   Future<List<AttendanceRecord>> getPaginatedFilteredRecords({
@@ -287,11 +373,26 @@ class DatabaseHelper {
 
     if (startDate != null) {
       whereClauses.add('timestamp >= ?');
-      whereArgs.add(DateTime(startDate.year, startDate.month, startDate.day).toIso8601String());
+      whereArgs.add(
+        DateTime(
+          startDate.year,
+          startDate.month,
+          startDate.day,
+        ).toIso8601String(),
+      );
     }
     if (endDate != null) {
       whereClauses.add('timestamp <= ?');
-      whereArgs.add(DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59).toIso8601String());
+      whereArgs.add(
+        DateTime(
+          endDate.year,
+          endDate.month,
+          endDate.day,
+          23,
+          59,
+          59,
+        ).toIso8601String(),
+      );
     }
     if (subjectId != null) {
       whereClauses.add('subjectId = ?');
@@ -306,7 +407,9 @@ class DatabaseHelper {
       whereArgs.add(status.name);
     }
 
-    final whereString = whereClauses.isNotEmpty ? whereClauses.join(' AND ') : null;
+    final whereString = whereClauses.isNotEmpty
+        ? whereClauses.join(' AND ')
+        : null;
 
     final recordsRes = await db.query(
       tableRecords,
@@ -332,7 +435,12 @@ class DatabaseHelper {
 
   Future<int> updateTimetableEntry(TimetableEntry entry) async {
     Database db = await database;
-    return await db.update(tableTimetable, entry.toMap(), where: 'id = ?', whereArgs: [entry.id]);
+    return await db.update(
+      tableTimetable,
+      entry.toMap(),
+      where: 'id = ?',
+      whereArgs: [entry.id],
+    );
   }
 
   Future<int> deleteTimetableEntry(int id) async {
@@ -340,16 +448,33 @@ class DatabaseHelper {
     return await db.delete(tableTimetable, where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<List<TimetableEntry>> getTimetableEntriesForDay(int dayOfWeek, int scheduleId) async {
+  Future<List<TimetableEntry>> getTimetableEntriesForDay(
+    int dayOfWeek,
+    int scheduleId,
+  ) async {
     Database db = await database;
-    final res = await db.query(tableTimetable, where: 'dayOfWeek = ? AND scheduleId = ?', whereArgs: [dayOfWeek, scheduleId], orderBy: 'startTime ASC');
-    return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
+    final res = await db.query(
+      tableTimetable,
+      where: 'dayOfWeek = ? AND scheduleId = ?',
+      whereArgs: [dayOfWeek, scheduleId],
+      orderBy: 'startTime ASC',
+    );
+    return res.isNotEmpty
+        ? res.map((e) => TimetableEntry.fromMap(e)).toList()
+        : [];
   }
 
   Future<List<TimetableEntry>> getAllTimetableEntries(int scheduleId) async {
     Database db = await database;
-    final res = await db.query(tableTimetable, where: 'scheduleId = ?', whereArgs: [scheduleId], orderBy: 'dayOfWeek, startTime ASC');
-    return res.isNotEmpty ? res.map((e) => TimetableEntry.fromMap(e)).toList() : [];
+    final res = await db.query(
+      tableTimetable,
+      where: 'scheduleId = ?',
+      whereArgs: [scheduleId],
+      orderBy: 'dayOfWeek, startTime ASC',
+    );
+    return res.isNotEmpty
+        ? res.map((e) => TimetableEntry.fromMap(e)).toList()
+        : [];
   }
 
   Future<int> insertScheduleException(ScheduleException exception) async {
@@ -359,17 +484,31 @@ class DatabaseHelper {
 
   Future<int> deleteScheduleException(int id) async {
     Database db = await database;
-    return await db.delete(tableScheduleExceptions, where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      tableScheduleExceptions,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
-  Future<List<ScheduleException>> getScheduleExceptionsForDateRange(DateTime start, DateTime end, int scheduleId) async {
+  Future<List<ScheduleException>> getScheduleExceptionsForDateRange(
+    DateTime start,
+    DateTime end,
+    int scheduleId,
+  ) async {
     Database db = await database;
-    final res = await db.query(tableScheduleExceptions, where: 'date BETWEEN ? AND ? AND scheduleId = ?', whereArgs: [
-      start.toIso8601String().substring(0, 10),
-      end.toIso8601String().substring(0, 10),
-      scheduleId
-    ]);
-    return res.isNotEmpty ? res.map((e) => ScheduleException.fromMap(e)).toList() : [];
+    final res = await db.query(
+      tableScheduleExceptions,
+      where: 'date BETWEEN ? AND ? AND scheduleId = ?',
+      whereArgs: [
+        start.toIso8601String().substring(0, 10),
+        end.toIso8601String().substring(0, 10),
+        scheduleId,
+      ],
+    );
+    return res.isNotEmpty
+        ? res.map((e) => ScheduleException.fromMap(e)).toList()
+        : [];
   }
 
   Future<int> insertSchedule(Schedule schedule) async {
@@ -385,7 +524,12 @@ class DatabaseHelper {
 
   Future<int> updateSchedule(Schedule schedule) async {
     Database db = await database;
-    return await db.update(tableSchedules, schedule.toMap(), where: 'id = ?', whereArgs: [schedule.id]);
+    return await db.update(
+      tableSchedules,
+      schedule.toMap(),
+      where: 'id = ?',
+      whereArgs: [schedule.id],
+    );
   }
 
   Future<int> deleteSchedule(int id) async {

@@ -270,12 +270,21 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
     }
 
     final isAttended = _status == AttendanceStatus.attended;
+    final isCanceled = _status == AttendanceStatus.canceled;
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
         leading: Icon(
-          isAttended ? Icons.check_circle : Icons.cancel,
-          color: isAttended ? Colors.green : Colors.red,
+          isAttended
+              ? Icons.check_circle
+              : isCanceled
+              ? Icons.cancel_outlined
+              : Icons.cancel,
+          color: isAttended
+              ? Colors.green
+              : isCanceled
+              ? Colors.grey
+              : Colors.red,
           size: 40,
         ),
         title: Text(
@@ -342,7 +351,11 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
   Widget _buildStatusRow(BuildContext context) {
     if (!_isEditing) {
       return _InfoRow(
-        icon: Icons.check_circle_outline,
+        icon: _originalRecord.status == AttendanceStatus.attended
+            ? Icons.check_circle_outline
+            : _originalRecord.status == AttendanceStatus.canceled
+            ? Icons.cancel_outlined
+            : Icons.cancel,
         label: 'Status',
         value:
             _originalRecord.status.name[0].toUpperCase() +
