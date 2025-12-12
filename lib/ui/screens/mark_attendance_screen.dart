@@ -42,7 +42,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final subjectProvider = Provider.of<SubjectProvider>(
       context,
       listen: false,
@@ -61,9 +61,11 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
       endTime: widget.scheduledClass?.endTime,
     );
 
-    subjectProvider.markAttendance(newRecord);
+    await subjectProvider.markAttendance(newRecord);
     // Pop with a true value to indicate success
-    Navigator.of(context).pop(true);
+    if (mounted) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override

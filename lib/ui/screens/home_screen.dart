@@ -456,6 +456,26 @@ class _RecordedTodayCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('Time: ${DateFormat.jm().format(record.timestamp)}'),
               if (teacherName != 'N/A') Text('Teacher: $teacherName'),
+              if (record.objective?.trim().isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.flag_outlined,
+                        size: 16,
+                        color: Theme.of(context).primaryColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Objective: ${record.objective}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (record.modality != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4.0),
@@ -751,40 +771,40 @@ class _UpcomingClassCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  FilledButton.icon(
+                  IconButton(
                     onPressed: () =>
                         _markAttendance(context, AttendanceStatus.missed),
                     onLongPress: () =>
                         _showMarkingScreen(context, AttendanceStatus.missed),
                     icon: const Icon(Icons.close),
-                    label: const Text('Missed'),
-                    style: FilledButton.styleFrom(
+                    tooltip: 'Missed',
+                    style: IconButton.styleFrom(
                       backgroundColor: Colors.red.shade700,
                       foregroundColor: Colors.white,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.icon(
+                  IconButton(
                     onPressed: () =>
                         _markAttendance(context, AttendanceStatus.canceled),
                     onLongPress: () =>
                         _showMarkingScreen(context, AttendanceStatus.canceled),
                     icon: const Icon(Icons.block),
-                    label: const Text('Canceled'),
-                    style: FilledButton.styleFrom(
+                    tooltip: 'Canceled',
+                    style: IconButton.styleFrom(
                       backgroundColor: Colors.grey.shade700,
                       foregroundColor: Colors.white,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.icon(
+                  IconButton(
                     onPressed: () =>
                         _markAttendance(context, AttendanceStatus.attended),
                     onLongPress: () =>
                         _showMarkingScreen(context, AttendanceStatus.attended),
                     icon: const Icon(Icons.check),
-                    label: const Text('Attended'),
-                    style: FilledButton.styleFrom(
+                    tooltip: 'Attended',
+                    style: IconButton.styleFrom(
                       backgroundColor: Colors.green.shade700,
                       foregroundColor: Colors.white,
                     ),

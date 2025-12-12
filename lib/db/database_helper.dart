@@ -13,7 +13,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:attendance_manager_app/models/attendance_record.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 16;
+  static const _databaseVersion = 17;
 
   // Table names
   static const tableSubjects = 'subjects';
@@ -94,6 +94,18 @@ class DatabaseHelper {
     }
     if (oldVersion < 16) {
       await db.execute('ALTER TABLE $tableTimetable ADD COLUMN groupId TEXT');
+    }
+    if (oldVersion < 17) {
+      // Check if column exists before adding to avoid error if it was already added via _onCreate in a previous run
+      // However, ALTER TABLE ADD COLUMN usually throws if exists. We'll wrap in try-catch or just execute.
+      // Since we want to be safe, we can catch the specific error or just let it run knowing checking columns in sqflite inside onUpgrade is tricky without helpers.
+      // A simple way is to ignore the error if it says "duplicate column".
+      try {
+        await db.execute('ALTER TABLE $tableRecords ADD COLUMN objective TEXT');
+      } catch (e) {
+        // Ignore "duplicate column" error
+        debugPrint('Error adding objective column: $e');
+      }
     }
   }
 
