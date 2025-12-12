@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
 import 'package:attendance_manager_app/models/timetable_entry.dart';
@@ -28,7 +27,11 @@ class BackupService {
   final DatabaseHelper dbHelper;
 
   BackupService(
-      this.subjectProvider, this.teacherProvider, this.plannerProvider, this.dbHelper);
+    this.subjectProvider,
+    this.teacherProvider,
+    this.plannerProvider,
+    this.dbHelper,
+  );
 
   Future<void> backupData(BuildContext context) async {
     try {
@@ -38,9 +41,7 @@ class BackupService {
 
       final backupData = {
         'database': allDbData,
-        'preferences': {
-          'active_schedule_id': activeScheduleId,
-        },
+        'preferences': {'active_schedule_id': activeScheduleId},
       };
 
       final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
@@ -54,37 +55,40 @@ class BackupService {
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save Attendance Backup',
         fileName: fileName,
-        bytes: kIsWeb ? null : fileBytes, // On web, we can't save bytes directly this way, but on mobile this is required.
+        bytes: kIsWeb
+            ? null
+            : fileBytes, // On web, we can't save bytes directly this way, but on mobile this is required.
       );
-      
+
       // For web, if path is null it means we need to handle the download differently
       // For mobile, if path is null, the user cancelled.
       if (path == null && !kIsWeb) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Backup cancelled.')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Backup cancelled.')));
         }
         return;
       }
 
       // **FIX**: On desktop, the file is created but empty, so we still need to write to it.
       // On mobile, the file is already saved with content, so 'path' might be null but the operation is complete.
-      if (path != null) { // This will primarily run on desktop
-         final file = File(path);
-         await file.writeAsBytes(fileBytes);
+      if (path != null) {
+        // This will primarily run on desktop
+        final file = File(path);
+        await file.writeAsBytes(fileBytes);
       }
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Backup saved as $fileName')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Backup saved as $fileName')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Backup failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Backup failed: $e')));
       }
     }
   }
@@ -98,8 +102,9 @@ class BackupService {
 
       if (result == null) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Restore cancelled.')));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Restore cancelled.')));
         }
         return;
       }
@@ -134,21 +139,33 @@ class BackupService {
         for (var row in (dbData[DatabaseHelper.tableDepartments] as List)) {
           final oldId = row['id'];
           final newDept = Department.fromMap(row)..id = null;
-          final newId = await txn.insert(DatabaseHelper.tableDepartments, newDept.toMap());
+          final newId = await txn.insert(
+            DatabaseHelper.tableDepartments,
+            newDept.toMap(),
+          );
           deptIdMap[oldId] = newId;
         }
 
         // Restore modality suggestions
-        for (var row in (dbData[DatabaseHelper.tableModalitySuggestions] as List)) {
-          await txn.insert(DatabaseHelper.tableModalitySuggestions, row as Map<String, Object?>);
+        for (var row
+            in (dbData[DatabaseHelper.tableModalitySuggestions] as List)) {
+          await txn.insert(
+            DatabaseHelper.tableModalitySuggestions,
+            row as Map<String, Object?>,
+          );
         }
 
         // Restore schedules
-        await txn.delete(DatabaseHelper.tableSchedules); // Delete default schedule
+        await txn.delete(
+          DatabaseHelper.tableSchedules,
+        ); // Delete default schedule
         for (var row in (dbData[DatabaseHelper.tableSchedules] as List)) {
           final oldId = row['id'];
           final newSchedule = Schedule.fromMap(row)..id = null;
-          final newId = await txn.insert(DatabaseHelper.tableSchedules, newSchedule.toMap());
+          final newId = await txn.insert(
+            DatabaseHelper.tableSchedules,
+            newSchedule.toMap(),
+          );
           scheduleIdMap[oldId] = newId;
         }
 
@@ -158,7 +175,10 @@ class BackupService {
           final newTeacher = Teacher.fromMap(row)
             ..id = null
             ..departmentId = deptIdMap[row['departmentId']]!;
-          final newId = await txn.insert(DatabaseHelper.tableTeachers, newTeacher.toMap());
+          final newId = await txn.insert(
+            DatabaseHelper.tableTeachers,
+            newTeacher.toMap(),
+          );
           teacherIdMap[oldId] = newId;
         }
 
@@ -168,7 +188,10 @@ class BackupService {
           final newSubject = Subject.fromMap(row)
             ..id = null
             ..departmentId = deptIdMap[row['departmentId']]!;
-          final newId = await txn.insert(DatabaseHelper.tableSubjects, newSubject.toMap());
+          final newId = await txn.insert(
+            DatabaseHelper.tableSubjects,
+            newSubject.toMap(),
+          );
           subjectIdMap[oldId] = newId;
         }
 
@@ -181,30 +204,45 @@ class BackupService {
             dayOfWeek: oldEntry.dayOfWeek,
             startTime: oldEntry.startTime,
             endTime: oldEntry.endTime,
-            teacherId: oldEntry.teacherId == null ? null : teacherIdMap[oldEntry.teacherId],
+            teacherId: oldEntry.teacherId == null
+                ? null
+                : teacherIdMap[oldEntry.teacherId],
             modality: oldEntry.modality,
             scheduleId: scheduleIdMap[oldEntry.scheduleId]!,
           );
-          final newId = await txn.insert(DatabaseHelper.tableTimetable, newEntry.toMap());
+          final newId = await txn.insert(
+            DatabaseHelper.tableTimetable,
+            newEntry.toMap(),
+          );
           timetableIdMap[oldId] = newId;
         }
 
         // Restore schedule exceptions
-        for (var row in (dbData[DatabaseHelper.tableScheduleExceptions] as List)) {
+        for (var row
+            in (dbData[DatabaseHelper.tableScheduleExceptions] as List)) {
           final oldId = row['id'];
           final oldException = ScheduleException.fromMap(row);
           final newException = ScheduleException(
             date: oldException.date,
             status: oldException.status,
             scheduleId: scheduleIdMap[oldException.scheduleId]!,
-            timetableId: oldException.timetableId == null ? null : timetableIdMap[oldException.timetableId],
-            subjectId: oldException.subjectId == null ? null : subjectIdMap[oldException.subjectId],
+            timetableId: oldException.timetableId == null
+                ? null
+                : timetableIdMap[oldException.timetableId],
+            subjectId: oldException.subjectId == null
+                ? null
+                : subjectIdMap[oldException.subjectId],
             startTime: oldException.startTime,
             endTime: oldException.endTime,
-            teacherId: oldException.teacherId == null ? null : teacherIdMap[oldException.teacherId],
+            teacherId: oldException.teacherId == null
+                ? null
+                : teacherIdMap[oldException.teacherId],
             modality: oldException.modality,
           );
-          final newId = await txn.insert(DatabaseHelper.tableScheduleExceptions, newException.toMap());
+          final newId = await txn.insert(
+            DatabaseHelper.tableScheduleExceptions,
+            newException.toMap(),
+          );
           scheduleExceptionIdMap[oldId] = newId;
         }
 
@@ -216,14 +254,20 @@ class BackupService {
             timestamp: oldRecord.timestamp,
             status: oldRecord.status,
             remark: oldRecord.remark,
-            teacherId: oldRecord.teacherId == null ? null : teacherIdMap[oldRecord.teacherId],
+            teacherId: oldRecord.teacherId == null
+                ? null
+                : teacherIdMap[oldRecord.teacherId],
             modality: oldRecord.modality,
             classCount: oldRecord.classCount,
             objective: oldRecord.objective,
             startTime: oldRecord.startTime,
             endTime: oldRecord.endTime,
-            timetableEntryId: oldRecord.timetableEntryId == null ? null : timetableIdMap[oldRecord.timetableEntryId],
-            scheduleExceptionId: oldRecord.scheduleExceptionId == null ? null : scheduleExceptionIdMap[oldRecord.scheduleExceptionId],
+            timetableEntryId: oldRecord.timetableEntryId == null
+                ? null
+                : timetableIdMap[oldRecord.timetableEntryId],
+            scheduleExceptionId: oldRecord.scheduleExceptionId == null
+                ? null
+                : scheduleExceptionIdMap[oldRecord.scheduleExceptionId],
           );
           await txn.insert(DatabaseHelper.tableRecords, newRecord.toMap());
         }
@@ -231,7 +275,8 @@ class BackupService {
 
       // Restore preferences
       final oldActiveScheduleId = prefsData['active_schedule_id'];
-      if (oldActiveScheduleId != null && scheduleIdMap.containsKey(oldActiveScheduleId)) {
+      if (oldActiveScheduleId != null &&
+          scheduleIdMap.containsKey(oldActiveScheduleId)) {
         final newActiveScheduleId = scheduleIdMap[oldActiveScheduleId];
         final prefs = await SharedPreferences.getInstance();
         await prefs.setInt(_activeSchedulePrefKey, newActiveScheduleId!);
@@ -249,9 +294,9 @@ class BackupService {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restore failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restore failed: $e')));
       }
     }
   }

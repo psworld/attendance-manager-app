@@ -28,7 +28,7 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.initialSubjectId != null) {
         provider.applyFilters(subjectId: widget.initialSubjectId);
-      } 
+      }
     });
   }
 
@@ -45,30 +45,36 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
             _FilterBar(),
             _ActiveFilters(),
             Expanded(
-              child: browserProvider.isLoading && browserProvider.records.isEmpty
+              child:
+                  browserProvider.isLoading && browserProvider.records.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : browserProvider.records.isEmpty
-                      ? const Center(child: Text('No records found.'))
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          itemCount: browserProvider.records.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == browserProvider.records.length) {
-                              return _buildLoaderOrButton(context, browserProvider);
-                            }
+                  ? const Center(child: Text('No records found.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                      itemCount: browserProvider.records.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == browserProvider.records.length) {
+                          return _buildLoaderOrButton(context, browserProvider);
+                        }
 
-                            final record = browserProvider.records[index];
-                            final bool showDivider = index == 0 ||
-                                !isSameDay(browserProvider.records[index - 1].timestamp, record.timestamp);
-
-                            return Column(
-                              children: [
-                                if (showDivider) _DateDivider(date: record.timestamp),
-                                _RecordListItem(record: record),
-                              ],
+                        final record = browserProvider.records[index];
+                        final bool showDivider =
+                            index == 0 ||
+                            !isSameDay(
+                              browserProvider.records[index - 1].timestamp,
+                              record.timestamp,
                             );
-                          },
-                        ),
+
+                        return Column(
+                          children: [
+                            if (showDivider)
+                              _DateDivider(date: record.timestamp),
+                            _RecordListItem(record: record),
+                          ],
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -80,14 +86,17 @@ class _RecordBrowserScreenState extends State<RecordBrowserScreen> {
     return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
-  Widget _buildLoaderOrButton(BuildContext context, RecordBrowserProvider provider) {
+  Widget _buildLoaderOrButton(
+    BuildContext context,
+    RecordBrowserProvider provider,
+  ) {
     if (provider.hasMore) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 16.0),
         child: Center(
           child: provider.isLoading
               ? const CircularProgressIndicator()
-              : ElevatedButton( 
+              : ElevatedButton(
                   onPressed: () => provider.loadMoreRecords(),
                   child: const Text('Load More'),
                 ),
@@ -111,7 +120,9 @@ class _DateDivider extends StatelessWidget {
           Expanded(child: Divider(thickness: 1, endIndent: 10)),
           Text(
             DateFormat.yMMMEd().format(date),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Colors.grey.shade600),
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: Colors.grey.shade600),
           ),
           Expanded(child: Divider(thickness: 1, indent: 10)),
         ],
@@ -150,7 +161,8 @@ class _ActiveFilters extends StatelessWidget {
     final subjectProvider = context.watch<SubjectProvider>();
     final teacherProvider = context.watch<TeacherProvider>();
 
-    final hasFilters = browserProvider.startDate != null ||
+    final hasFilters =
+        browserProvider.startDate != null ||
         browserProvider.endDate != null ||
         browserProvider.subjectId != null ||
         browserProvider.teacherId != null ||
@@ -183,15 +195,31 @@ class _ActiveFilters extends StatelessWidget {
         runSpacing: 4.0,
         children: [
           if (browserProvider.startDate != null)
-            Chip(label: Text('From: ${DateFormat.yMd().format(browserProvider.startDate!)}')), 
+            Chip(
+              label: Text(
+                'From: ${DateFormat.yMd().format(browserProvider.startDate!)}',
+              ),
+            ),
           if (browserProvider.endDate != null)
-            Chip(label: Text('To: ${DateFormat.yMd().format(browserProvider.endDate!)}')), 
+            Chip(
+              label: Text(
+                'To: ${DateFormat.yMd().format(browserProvider.endDate!)}',
+              ),
+            ),
           if (browserProvider.subjectId != null)
-            Chip(label: Text('Subject: ${getSubjectName(browserProvider.subjectId!)}')), 
+            Chip(
+              label: Text(
+                'Subject: ${getSubjectName(browserProvider.subjectId!)}',
+              ),
+            ),
           if (browserProvider.teacherId != null)
-            Chip(label: Text('Teacher: ${getTeacherName(browserProvider.teacherId!)}')), 
+            Chip(
+              label: Text(
+                'Teacher: ${getTeacherName(browserProvider.teacherId!)}',
+              ),
+            ),
           if (browserProvider.status != null)
-            Chip(label: Text('Status: ${browserProvider.status!.name}')), 
+            Chip(label: Text('Status: ${browserProvider.status!.name}')),
           ActionChip(
             avatar: const Icon(Icons.clear, size: 16),
             label: const Text('Clear All'),
@@ -230,9 +258,13 @@ class _FilterDialogState extends State<_FilterDialog> {
 
     if (_selectedSubjectId != null) {
       try {
-        final subject = context.read<SubjectProvider>().subjects.firstWhere((s) => s.id == _selectedSubjectId);
+        final subject = context.read<SubjectProvider>().subjects.firstWhere(
+          (s) => s.id == _selectedSubjectId,
+        );
         _selectedDepartmentId = subject.departmentId;
-      } catch (e) { /* Do nothing */ }
+      } catch (e) {
+        /* Do nothing */
+      }
     }
   }
 
@@ -257,12 +289,12 @@ class _FilterDialogState extends State<_FilterDialog> {
 
   void _apply() {
     context.read<RecordBrowserProvider>().applyFilters(
-          startDate: _startDate,
-          endDate: _endDate,
-          subjectId: _selectedSubjectId,
-          teacherId: _selectedTeacherId,
-          status: _status,
-        );
+      startDate: _startDate,
+      endDate: _endDate,
+      subjectId: _selectedSubjectId,
+      teacherId: _selectedTeacherId,
+      status: _status,
+    );
     Navigator.of(context).pop();
   }
 
@@ -272,38 +304,71 @@ class _FilterDialogState extends State<_FilterDialog> {
     final subjectProvider = context.watch<SubjectProvider>();
 
     final filteredSubjects = _selectedDepartmentId != null
-        ? subjectProvider.subjects.where((s) => s.departmentId == _selectedDepartmentId).toList()
+        ? subjectProvider.subjects
+              .where((s) => s.departmentId == _selectedDepartmentId)
+              .toList()
         : <Subject>[];
-    
+
     final filteredTeachers = _selectedDepartmentId != null
-        ? teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId).toList()
+        ? teacherProvider.teachers
+              .where((t) => t.departmentId == _selectedDepartmentId)
+              .toList()
         : <Teacher>[];
 
     return SingleChildScrollView(
       child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom, 
-          left: 16.0, 
-          right: 16.0, 
-          top: 16.0
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16.0,
+          right: 16.0,
+          top: 16.0,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Filter Records', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Filter Records',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: InputChip(label: Text(_startDate == null ? 'Start Date' : DateFormat.yMd().format(_startDate!)), onPressed: () => _selectDate(context, true))),
+                Expanded(
+                  child: InputChip(
+                    label: Text(
+                      _startDate == null
+                          ? 'Start Date'
+                          : DateFormat.yMd().format(_startDate!),
+                    ),
+                    onPressed: () => _selectDate(context, true),
+                  ),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: InputChip(label: Text(_endDate == null ? 'End Date' : DateFormat.yMd().format(_endDate!)), onPressed: () => _selectDate(context, false))),
+                Expanded(
+                  child: InputChip(
+                    label: Text(
+                      _endDate == null
+                          ? 'End Date'
+                          : DateFormat.yMd().format(_endDate!),
+                    ),
+                    onPressed: () => _selectDate(context, false),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<int?>(
-              value: _selectedDepartmentId,
-              decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-              items: teacherProvider.departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+              initialValue: _selectedDepartmentId,
+              decoration: const InputDecoration(
+                labelText: 'Department',
+                border: OutlineInputBorder(),
+              ),
+              items: teacherProvider.departments
+                  .map(
+                    (Department d) =>
+                        DropdownMenuItem(value: d.id, child: Text(d.name)),
+                  )
+                  .toList(),
               onChanged: (value) {
                 setState(() {
                   _selectedDepartmentId = value;
@@ -314,34 +379,61 @@ class _FilterDialogState extends State<_FilterDialog> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<int?>(
-              value: _selectedSubjectId,
-              decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-              items: filteredSubjects.map((Subject s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
+              initialValue: _selectedSubjectId,
+              decoration: const InputDecoration(
+                labelText: 'Subject',
+                border: OutlineInputBorder(),
+              ),
+              items: filteredSubjects
+                  .map(
+                    (Subject s) =>
+                        DropdownMenuItem(value: s.id, child: Text(s.name)),
+                  )
+                  .toList(),
               onChanged: (value) => setState(() => _selectedSubjectId = value),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<int?>(
-              value: _selectedTeacherId,
-              decoration: const InputDecoration(labelText: 'Teacher', border: OutlineInputBorder()),
-              items: filteredTeachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+              initialValue: _selectedTeacherId,
+              decoration: const InputDecoration(
+                labelText: 'Teacher',
+                border: OutlineInputBorder(),
+              ),
+              items: filteredTeachers
+                  .map(
+                    (Teacher t) =>
+                        DropdownMenuItem(value: t.id, child: Text(t.name)),
+                  )
+                  .toList(),
               onChanged: (value) => setState(() => _selectedTeacherId = value),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<AttendanceStatus?>(
-              value: _status,
-              decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
-              items: AttendanceStatus.values.map((s) => DropdownMenuItem(value: s, child: Text(s.name))).toList(),
+              initialValue: _status,
+              decoration: const InputDecoration(
+                labelText: 'Status',
+                border: OutlineInputBorder(),
+              ),
+              items: AttendanceStatus.values
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s.name)))
+                  .toList(),
               onChanged: (value) => setState(() => _status = value),
             ),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: _apply, child: const Text('Apply Filters')),
+                FilledButton(
+                  onPressed: _apply,
+                  child: const Text('Apply Filters'),
+                ),
               ],
-            )
+            ),
           ],
         ),
       ),
@@ -359,15 +451,22 @@ class _RecordListItem extends StatelessWidget {
     final subjectProvider = context.read<SubjectProvider>();
     final teacherProvider = context.read<TeacherProvider>();
 
-    final subject = subjectProvider.subjects.firstWhere((s) => s.id == record.subjectId, orElse: () => Subject(id: -1, name: 'Unknown', departmentId: -1));
-    final teacher = record.teacherId != null ? teacherProvider.getTeacherById(record.teacherId!) : null;
+    final subject = subjectProvider.subjects.firstWhere(
+      (s) => s.id == record.subjectId,
+      orElse: () => Subject(id: -1, name: 'Unknown', departmentId: -1),
+    );
+    final teacher = record.teacherId != null
+        ? teacherProvider.getTeacherById(record.teacherId!)
+        : null;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4.0),
       child: InkWell(
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => RecordDetailsScreen(record: record)),
+            MaterialPageRoute(
+              builder: (_) => RecordDetailsScreen(record: record),
+            ),
           );
         },
         child: Padding(
@@ -378,17 +477,27 @@ class _RecordListItem extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    record.status == AttendanceStatus.attended ? Icons.check_circle : Icons.cancel,
-                    color: record.status == AttendanceStatus.attended ? Colors.green.shade600 : Colors.red.shade600,
+                    record.status == AttendanceStatus.attended
+                        ? Icons.check_circle
+                        : Icons.cancel,
+                    color: record.status == AttendanceStatus.attended
+                        ? Colors.green.shade600
+                        : Colors.red.shade600,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(subject.name, style: Theme.of(context).textTheme.titleMedium),
+                        Text(
+                          subject.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                         const SizedBox(height: 2),
-                        Text(DateFormat.jm().format(record.timestamp), style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          DateFormat.jm().format(record.timestamp),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -400,7 +509,11 @@ class _RecordListItem extends StatelessWidget {
               if (record.modality != null && record.modality!.isNotEmpty)
                 _InfoChip(icon: Icons.school_outlined, text: record.modality!),
               if (record.objective != null && record.objective!.isNotEmpty)
-                _InfoChip(icon: Icons.track_changes_outlined, text: record.objective!, isBlock: true),
+                _InfoChip(
+                  icon: Icons.track_changes_outlined,
+                  text: record.objective!,
+                  isBlock: true,
+                ),
             ],
           ),
         ),
@@ -414,18 +527,26 @@ class _InfoChip extends StatelessWidget {
   final String text;
   final bool isBlock;
 
-  const _InfoChip({required this.icon, required this.text, this.isBlock = false});
+  const _InfoChip({
+    required this.icon,
+    required this.text,
+    this.isBlock = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 4.0),
       child: Row(
-        crossAxisAlignment: isBlock ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        crossAxisAlignment: isBlock
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           Icon(icon, size: 16, color: Colors.grey.shade700),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
         ],
       ),
     );

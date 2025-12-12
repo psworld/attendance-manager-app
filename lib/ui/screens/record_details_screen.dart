@@ -1,4 +1,3 @@
-import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/teacher.dart';
 import 'package:flutter/material.dart';
@@ -53,12 +52,16 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
     _selectedTeacherId = _originalRecord.teacherId;
     _modality = _originalRecord.modality;
 
-    _objectiveController = TextEditingController(text: _originalRecord.objective);
+    _objectiveController = TextEditingController(
+      text: _originalRecord.objective,
+    );
     _remarkController = TextEditingController(text: _originalRecord.remark);
 
     final subjectProvider = context.read<SubjectProvider>();
     try {
-      final subject = subjectProvider.subjects.firstWhere((s) => s.id == _selectedSubjectId);
+      final subject = subjectProvider.subjects.firstWhere(
+        (s) => s.id == _selectedSubjectId,
+      );
       _selectedDepartmentId = subject.departmentId;
     } catch (e) {
       // Subject might have been deleted, department will be null
@@ -100,7 +103,8 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
         modality: _modality,
         classCount: _classCount,
         objective: _objectiveController.text.trim(),
-        startTime: _originalRecord.startTime, // These are not editable in this screen
+        startTime:
+            _originalRecord.startTime, // These are not editable in this screen
         endTime: _originalRecord.endTime,
         timetableEntryId: _originalRecord.timetableEntryId,
         scheduleExceptionId: _originalRecord.scheduleExceptionId,
@@ -128,9 +132,14 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Record?'),
-        content: const Text('This will update your attendance percentage. Are you sure?'),
+        content: const Text(
+          'This will update your attendance percentage. Are you sure?',
+        ),
         actions: [
-          TextButton(child: const Text('Cancel'), onPressed: () => navigator.pop(false)),
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => navigator.pop(false),
+          ),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
@@ -162,7 +171,13 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
     if (time == null) return;
 
     setState(() {
-      _timestamp = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _timestamp = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -242,10 +257,14 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
 
   Widget _buildHeader(BuildContext context) {
     final subjectProvider = context.watch<SubjectProvider>();
-    final subjectIdToShow = _isEditing ? _selectedSubjectId : _originalRecord.subjectId;
+    final subjectIdToShow = _isEditing
+        ? _selectedSubjectId
+        : _originalRecord.subjectId;
     final Subject subject;
     try {
-      subject = subjectProvider.subjects.firstWhere((s) => s.id == subjectIdToShow);
+      subject = subjectProvider.subjects.firstWhere(
+        (s) => s.id == subjectIdToShow,
+      );
     } catch (e) {
       return const Card(child: ListTile(title: Text('Subject Not Found')));
     }
@@ -259,8 +278,13 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
           color: isAttended ? Colors.green : Colors.red,
           size: 40,
         ),
-        title: Text(subject.name, style: Theme.of(context).textTheme.headlineSmall),
-        subtitle: Text('Recorded on ${DateFormat.yMMMEd().format(_originalRecord.timestamp)}'),
+        title: Text(
+          subject.name,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        subtitle: Text(
+          'Recorded on ${DateFormat.yMMMEd().format(_originalRecord.timestamp)}',
+        ),
       ),
     );
   }
@@ -271,16 +295,23 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
     final departments = teacherProvider.departments;
     final subjects = subjectProvider.subjects;
 
-    final filteredSubjects = subjects.where((s) => s.departmentId == _selectedDepartmentId).toList();
+    final filteredSubjects = subjects
+        .where((s) => s.departmentId == _selectedDepartmentId)
+        .toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Column(
         children: [
           DropdownButtonFormField<int?>(
-            value: _selectedDepartmentId,
-            decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-            items: departments.map((d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+            initialValue: _selectedDepartmentId,
+            decoration: const InputDecoration(
+              labelText: 'Department',
+              border: OutlineInputBorder(),
+            ),
+            items: departments
+                .map((d) => DropdownMenuItem(value: d.id, child: Text(d.name)))
+                .toList(),
             onChanged: (value) {
               setState(() {
                 _selectedDepartmentId = value;
@@ -292,9 +323,14 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<int?>(
-            value: _selectedSubjectId,
-            decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-            items: filteredSubjects.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
+            initialValue: _selectedSubjectId,
+            decoration: const InputDecoration(
+              labelText: 'Subject',
+              border: OutlineInputBorder(),
+            ),
+            items: filteredSubjects
+                .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
+                .toList(),
             onChanged: (value) => setState(() => _selectedSubjectId = value),
             validator: (v) => v == null ? 'Please select a subject' : null,
           ),
@@ -308,19 +344,28 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       return _InfoRow(
         icon: Icons.check_circle_outline,
         label: 'Status',
-        value: _originalRecord.status.name[0].toUpperCase() + _originalRecord.status.name.substring(1),
+        value:
+            _originalRecord.status.name[0].toUpperCase() +
+            _originalRecord.status.name.substring(1),
       );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: DropdownButtonFormField<AttendanceStatus>(
-        value: _status,
-        decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+        initialValue: _status,
+        decoration: const InputDecoration(
+          labelText: 'Status',
+          border: OutlineInputBorder(),
+        ),
         items: AttendanceStatus.values
-            .map((status) => DropdownMenuItem(
-                  value: status,
-                  child: Text(status.name[0].toUpperCase() + status.name.substring(1)),
-                ))
+            .map(
+              (status) => DropdownMenuItem(
+                value: status,
+                child: Text(
+                  status.name[0].toUpperCase() + status.name.substring(1),
+                ),
+              ),
+            )
             .toList(),
         onChanged: (value) {
           if (value != null) {
@@ -357,7 +402,9 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
   Widget _buildTeacherRow(BuildContext context) {
     final teacherProvider = context.read<TeacherProvider>();
     if (!_isEditing) {
-      final teacher = _originalRecord.teacherId != null ? teacherProvider.getTeacherById(_originalRecord.teacherId!) : null;
+      final teacher = _originalRecord.teacherId != null
+          ? teacherProvider.getTeacherById(_originalRecord.teacherId!)
+          : null;
       return _InfoRow(
         icon: Icons.person_outline,
         label: 'Teacher',
@@ -365,14 +412,23 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       );
     }
 
-    final filteredTeachers = teacherProvider.teachers.where((t) => t.departmentId == _selectedDepartmentId).toList();
+    final filteredTeachers = teacherProvider.teachers
+        .where((t) => t.departmentId == _selectedDepartmentId)
+        .toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: DropdownButtonFormField<int?>(
-        value: _selectedTeacherId,
-        decoration: const InputDecoration(labelText: 'Teacher (Optional)', border: OutlineInputBorder()),
-        items: filteredTeachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+        initialValue: _selectedTeacherId,
+        decoration: const InputDecoration(
+          labelText: 'Teacher (Optional)',
+          border: OutlineInputBorder(),
+        ),
+        items: filteredTeachers
+            .map(
+              (Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name)),
+            )
+            .toList(),
         onChanged: (value) => setState(() => _selectedTeacherId = value),
       ),
     );
@@ -390,9 +446,14 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: DropdownButtonFormField<String?>(
-        value: _modality,
-        decoration: const InputDecoration(labelText: 'Modality (Optional)', border: OutlineInputBorder()),
-        items: teacherProvider.modalitySuggestions.map((String m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+        initialValue: _modality,
+        decoration: const InputDecoration(
+          labelText: 'Modality (Optional)',
+          border: OutlineInputBorder(),
+        ),
+        items: teacherProvider.modalitySuggestions
+            .map((String m) => DropdownMenuItem(value: m, child: Text(m)))
+            .toList(),
         onChanged: (value) => setState(() => _modality = value),
       ),
     );
@@ -410,9 +471,15 @@ class _RecordDetailsScreenState extends State<RecordDetailsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: TextFormField(
         initialValue: _classCount.toString(),
-        decoration: const InputDecoration(labelText: 'Class Count', border: OutlineInputBorder()),
+        decoration: const InputDecoration(
+          labelText: 'Class Count',
+          border: OutlineInputBorder(),
+        ),
         keyboardType: TextInputType.number,
-        validator: (v) => (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0) ? 'Must be > 0' : null,
+        validator: (v) =>
+            (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0)
+            ? 'Must be > 0'
+            : null,
         onSaved: (value) => _classCount = int.tryParse(value ?? '1') ?? 1,
       ),
     );
@@ -475,7 +542,12 @@ class _InfoRow extends StatelessWidget {
   final String value;
   final bool isBlock;
 
-  const _InfoRow({required this.icon, required this.label, required this.value, this.isBlock = false});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.isBlock = false,
+  });
 
   @override
   Widget build(BuildContext context) {

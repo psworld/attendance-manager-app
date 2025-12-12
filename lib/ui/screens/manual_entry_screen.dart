@@ -81,7 +81,13 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     if (time == null) return;
 
     setState(() {
-      _timestamp = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _timestamp = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -97,16 +103,18 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
 
     final filteredSubjects = _selectedDepartmentId == null
         ? <Subject>[]
-        : subjects.where((s) => s.departmentId == _selectedDepartmentId).toList();
+        : subjects
+              .where((s) => s.departmentId == _selectedDepartmentId)
+              .toList();
 
     final filteredTeachers = _selectedDepartmentId == null
         ? <Teacher>[]
-        : teachers.where((t) => t.departmentId == _selectedDepartmentId).toList();
+        : teachers
+              .where((t) => t.departmentId == _selectedDepartmentId)
+              .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manual Attendance Entry'),
-      ),
+      appBar: AppBar(title: const Text('Manual Attendance Entry')),
       body: Form(
         key: _formKey,
         child: Column(
@@ -117,9 +125,19 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 children: [
                   // Department Dropdown
                   DropdownButtonFormField<int>(
-                    value: _selectedDepartmentId,
-                    decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-                    items: departments.map((Department d) => DropdownMenuItem(value: d.id, child: Text(d.name))).toList(),
+                    initialValue: _selectedDepartmentId,
+                    decoration: const InputDecoration(
+                      labelText: 'Department',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: departments
+                        .map(
+                          (Department d) => DropdownMenuItem(
+                            value: d.id,
+                            child: Text(d.name),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (value) {
                       setState(() {
                         _selectedDepartmentId = value;
@@ -127,29 +145,50 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                         _selectedTeacherId = null;
                       });
                     },
-                    validator: (v) => v == null ? 'Please select a department' : null,
+                    validator: (v) =>
+                        v == null ? 'Please select a department' : null,
                   ),
                   const SizedBox(height: 16),
 
                   // Subject Dropdown
                   DropdownButtonFormField<int>(
-                    value: _selectedSubjectId,
-                    decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-                    items: filteredSubjects.map((Subject s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
-                    onChanged: (value) => setState(() => _selectedSubjectId = value),
-                    validator: (v) => v == null ? 'Please select a subject' : null,
+                    initialValue: _selectedSubjectId,
+                    decoration: const InputDecoration(
+                      labelText: 'Subject',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: filteredSubjects
+                        .map(
+                          (Subject s) => DropdownMenuItem(
+                            value: s.id,
+                            child: Text(s.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _selectedSubjectId = value),
+                    validator: (v) =>
+                        v == null ? 'Please select a subject' : null,
                   ),
                   const SizedBox(height: 16),
 
                   // Status Dropdown
                   DropdownButtonFormField<AttendanceStatus>(
-                    value: _status,
-                    decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+                    initialValue: _status,
+                    decoration: const InputDecoration(
+                      labelText: 'Status',
+                      border: OutlineInputBorder(),
+                    ),
                     items: AttendanceStatus.values
-                        .map((status) => DropdownMenuItem(
-                              value: status,
-                              child: Text(status.name[0].toUpperCase() + status.name.substring(1)),
-                            ))
+                        .map(
+                          (status) => DropdownMenuItem(
+                            value: status,
+                            child: Text(
+                              status.name[0].toUpperCase() +
+                                  status.name.substring(1),
+                            ),
+                          ),
+                        )
                         .toList(),
                     onChanged: (value) => setState(() => _status = value!),
                   ),
@@ -163,25 +202,46 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                     ),
                     leading: const Icon(Icons.calendar_today),
                     title: const Text('Date & Time'),
-                    subtitle: Text(DateFormat.yMMMEd().add_jm().format(_timestamp)),
+                    subtitle: Text(
+                      DateFormat.yMMMEd().add_jm().format(_timestamp),
+                    ),
                     onTap: _selectDateTime,
                   ),
                   const SizedBox(height: 16),
 
                   // Teacher Dropdown
                   DropdownButtonFormField<int?>(
-                    value: _selectedTeacherId,
-                    decoration: const InputDecoration(labelText: 'Teacher (Optional)', border: OutlineInputBorder()),
-                    items: filteredTeachers.map((Teacher t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
-                    onChanged: (value) => setState(() => _selectedTeacherId = value),
+                    initialValue: _selectedTeacherId,
+                    decoration: const InputDecoration(
+                      labelText: 'Teacher (Optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: filteredTeachers
+                        .map(
+                          (Teacher t) => DropdownMenuItem(
+                            value: t.id,
+                            child: Text(t.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _selectedTeacherId = value),
                   ),
                   const SizedBox(height: 16),
 
                   // Modality Dropdown
                   DropdownButtonFormField<String?>(
-                    value: _modality,
-                    decoration: const InputDecoration(labelText: 'Modality (Optional)', border: OutlineInputBorder()),
-                    items: modalitySuggestions.map((String m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                    initialValue: _modality,
+                    decoration: const InputDecoration(
+                      labelText: 'Modality (Optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: modalitySuggestions
+                        .map(
+                          (String m) =>
+                              DropdownMenuItem(value: m, child: Text(m)),
+                        )
+                        .toList(),
                     onChanged: (value) => setState(() => _modality = value),
                   ),
                   const SizedBox(height: 16),
@@ -189,10 +249,17 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                   // Class Count
                   TextFormField(
                     initialValue: _classCount.toString(),
-                    decoration: const InputDecoration(labelText: 'Class Count', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Class Count',
+                      border: OutlineInputBorder(),
+                    ),
                     keyboardType: TextInputType.number,
-                    validator: (v) => (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0) ? 'Must be > 0' : null,
-                    onSaved: (value) => _classCount = int.tryParse(value ?? '1') ?? 1,
+                    validator: (v) =>
+                        (v == null || v.isEmpty || (int.tryParse(v) ?? 0) <= 0)
+                        ? 'Must be > 0'
+                        : null,
+                    onSaved: (value) =>
+                        _classCount = int.tryParse(value ?? '1') ?? 1,
                   ),
                   const SizedBox(height: 16),
 

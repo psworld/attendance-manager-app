@@ -48,7 +48,7 @@ class RecordBrowserProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final newRecords = await _dbHelper!.getPaginatedFilteredRecords(
+      final newRecords = await _dbHelper.getPaginatedFilteredRecords(
         offset: _records.length,
         limit: _pageSize,
         startDate: _startDate,
@@ -64,7 +64,6 @@ class RecordBrowserProvider extends ChangeNotifier {
       }
 
       _records.addAll(newRecords);
-      
     } finally {
       _isLoading = false;
       notifyListeners();

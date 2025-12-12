@@ -26,8 +26,10 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
   }
 
   Future<List<AttendanceRecord>> _loadRecords() {
-    return Provider.of<SubjectProvider>(context, listen: false)
-        .getRecordsForSubject(widget.subject.id!);
+    return Provider.of<SubjectProvider>(
+      context,
+      listen: false,
+    ).getRecordsForSubject(widget.subject.id!);
   }
 
   // Method to refresh the state
@@ -41,14 +43,12 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
   Widget build(BuildContext context) {
     // Use a Consumer to get the latest subject data
     final subject = context.watch<SubjectProvider>().subjects.firstWhere(
-          (s) => s.id == widget.subject.id,
-          orElse: () => widget.subject, // Fallback to initial subject
-        );
+      (s) => s.id == widget.subject.id,
+      orElse: () => widget.subject, // Fallback to initial subject
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(subject.name),
-      ),
+      appBar: AppBar(title: Text(subject.name)),
       body: FutureBuilder<List<AttendanceRecord>>(
         future: _recordsFuture,
         builder: (context, snapshot) {
@@ -74,8 +74,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
                   onUpdate: _refreshData, // Pass refresh callback
                 ),
                 const SizedBox(height: 16),
-                if (records.isNotEmpty)
-                  _ModalityStatsCard(records: records),
+                if (records.isNotEmpty) _ModalityStatsCard(records: records),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   icon: const Icon(Icons.history),
@@ -108,10 +107,8 @@ class _OverallStatsCard extends StatelessWidget {
   void _showEditDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (_) => _EditOverallStatsDialog(
-        subject: subject,
-        onUpdate: onUpdate,
-      ),
+      builder: (_) =>
+          _EditOverallStatsDialog(subject: subject, onUpdate: onUpdate),
     );
   }
 
@@ -149,7 +146,7 @@ class _OverallStatsCard extends StatelessWidget {
                     CircularProgressIndicator(
                       value: subject.currentPercentage / 100,
                       strokeWidth: 10,
-                      backgroundColor: colorScheme.surfaceVariant,
+                      backgroundColor: colorScheme.surfaceContainerHighest,
                     ),
                     Center(
                       child: Text(
@@ -165,29 +162,41 @@ class _OverallStatsCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.check_circle, color: Colors.green),
               title: const Text('Attended'),
-              trailing: Text('${subject.attendedClasses}', style: textTheme.bodyLarge),
+              trailing: Text(
+                '${subject.attendedClasses}',
+                style: textTheme.bodyLarge,
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.cancel, color: Colors.red),
               title: const Text('Missed'),
-              trailing: Text('${subject.totalClasses - subject.attendedClasses}',
-                  style: textTheme.bodyLarge),
+              trailing: Text(
+                '${subject.totalClasses - subject.attendedClasses}',
+                style: textTheme.bodyLarge,
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.functions),
               title: const Text('Total'),
-              trailing: Text('${subject.totalClasses}', style: textTheme.bodyLarge),
+              trailing: Text(
+                '${subject.totalClasses}',
+                style: textTheme.bodyLarge,
+              ),
             ),
             const Divider(),
             if (classesToAttend > 0)
               ListTile(
                 leading: Icon(Icons.track_changes, color: colorScheme.primary),
-                title: Text('Attend next $classesToAttend class(es) to meet your goal of ${subject.requiredPercentage}% attendance.'),
+                title: Text(
+                  'Attend next $classesToAttend class(es) to meet your goal of ${subject.requiredPercentage}% attendance.',
+                ),
               )
             else
               ListTile(
                 leading: Icon(Icons.thumb_up, color: Colors.green.shade700),
-                title: const Text('You have met your attendance goal. Keep it up!'),
+                title: const Text(
+                  'You have met your attendance goal. Keep it up!',
+                ),
               ),
           ],
         ),
@@ -220,12 +229,16 @@ class _ModalityStatsCard extends StatelessWidget {
               final modality = entry.key;
               final stats = entry.value;
               final total = stats['attended']! + stats['missed']!;
-              final percentage = total > 0 ? (stats['attended']! / total) * 100 : 0;
+              final percentage = total > 0
+                  ? (stats['attended']! / total) * 100
+                  : 0;
 
               return ExpansionTile(
                 title: Text(modality, style: textTheme.titleMedium),
-                trailing: Text('${percentage.toStringAsFixed(0)}%',
-                    style: textTheme.titleMedium),
+                trailing: Text(
+                  '${percentage.toStringAsFixed(0)}%',
+                  style: textTheme.titleMedium,
+                ),
                 children: [
                   ListTile(
                     dense: true,
@@ -256,24 +269,29 @@ class _ModalityStatsCard extends StatelessWidget {
       stats.putIfAbsent(modality, () => {'attended': 0, 'missed': 0});
 
       if (record.status == AttendanceStatus.attended) {
-        stats[modality]!['attended'] = (stats[modality]!['attended'] ?? 0) + record.classCount;
+        stats[modality]!['attended'] =
+            (stats[modality]!['attended'] ?? 0) + record.classCount;
       } else {
-        stats[modality]!['missed'] = (stats[modality]!['missed'] ?? 0) + record.classCount;
+        stats[modality]!['missed'] =
+            (stats[modality]!['missed'] ?? 0) + record.classCount;
       }
     }
     return SplayTreeMap.from(stats, (a, b) => a.compareTo(b));
   }
 }
 
-
 class _EditOverallStatsDialog extends StatefulWidget {
   final Subject subject;
   final VoidCallback onUpdate;
 
-  const _EditOverallStatsDialog({required this.subject, required this.onUpdate});
+  const _EditOverallStatsDialog({
+    required this.subject,
+    required this.onUpdate,
+  });
 
   @override
-  State<_EditOverallStatsDialog> createState() => _EditOverallStatsDialogState();
+  State<_EditOverallStatsDialog> createState() =>
+      _EditOverallStatsDialogState();
 }
 
 class _EditOverallStatsDialogState extends State<_EditOverallStatsDialog> {
@@ -361,7 +379,10 @@ class _EditOverallStatsDialogState extends State<_EditOverallStatsDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
         FilledButton(onPressed: _submit, child: const Text('Save')),
       ],
     );

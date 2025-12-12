@@ -108,7 +108,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
                         (context, controller, focusNode, onFieldSubmitted) {
                           // Use the initialValue from the scheduledClass to set the text
                           if (_selectedTeacher != null) {
-                             controller.text = _selectedTeacher!.name;
+                            controller.text = _selectedTeacher!.name;
                           }
                           return TextFormField(
                             controller: controller,
@@ -148,7 +148,7 @@ class _MarkAttendanceScreenState extends State<MarkAttendanceScreen> {
             Text('Modality', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedModality,
+              initialValue: _selectedModality,
               decoration: const InputDecoration(
                 labelText: 'Select class type',
                 border: OutlineInputBorder(),

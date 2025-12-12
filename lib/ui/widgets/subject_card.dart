@@ -14,8 +14,8 @@ class SubjectCard extends StatelessWidget {
     final progressColor = percentage >= requiredPercentage
         ? Colors.green.shade600
         : (percentage >= requiredPercentage - 10
-            ? Colors.orange.shade600
-            : Colors.red.shade600);
+              ? Colors.orange.shade600
+              : Colors.red.shade600);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -33,10 +33,7 @@ class SubjectCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                subject.name,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(subject.name, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -51,8 +48,9 @@ class SubjectCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         LinearProgressIndicator(
                           value: percentage / 100,
-                          backgroundColor:
-                              Theme.of(context).colorScheme.surfaceVariant,
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
                           color: progressColor,
                           minHeight: 6,
                         ),
@@ -63,9 +61,9 @@ class SubjectCard extends StatelessWidget {
                   Text(
                     '${percentage.toStringAsFixed(1)}%',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: progressColor,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      color: progressColor,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),

@@ -1,4 +1,3 @@
-import 'package:attendance_manager_app/db/database_helper.dart';
 import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/providers/auth_provider.dart';
@@ -53,11 +52,13 @@ class _DepartmentsManagementTab extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Delete Department?'),
         content: Text(
-            'Are you sure you want to delete "${department.name}"? This will also delete all associated subjects and teachers. This action cannot be undone.'),
+          'Are you sure you want to delete "${department.name}"? This will also delete all associated subjects and teachers. This action cannot be undone.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             onPressed: () => Navigator.of(context).pop(true),
@@ -68,7 +69,7 @@ class _DepartmentsManagementTab extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await context.read<TeacherProvider>().deleteDepartment(department.id!); 
+      await context.read<TeacherProvider>().deleteDepartment(department.id!);
     }
   }
 
@@ -126,7 +127,9 @@ class _DepartmentsManagementTab extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => showDialog(
-            context: context, builder: (_) => const AddEditDepartmentDialog()),
+          context: context,
+          builder: (_) => const AddEditDepartmentDialog(),
+        ),
         child: const Icon(Icons.add),
       ),
     );
@@ -204,8 +207,9 @@ class _LocalSchedulesView extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               if (formKey.currentState!.validate()) {
@@ -235,11 +239,13 @@ class _LocalSchedulesView extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Delete Schedule?'),
         content: Text(
-            'Are you sure you want to delete "${schedule.name}"? All timetable entries for this schedule will be removed. This cannot be undone.'),
+          'Are you sure you want to delete "${schedule.name}"? All timetable entries for this schedule will be removed. This cannot be undone.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             onPressed: () => Navigator.of(context).pop(true),
@@ -250,7 +256,7 @@ class _LocalSchedulesView extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await context.read<PlannerProvider>().deleteSchedule(schedule.id!); 
+      await context.read<PlannerProvider>().deleteSchedule(schedule.id!);
     }
   }
 
@@ -267,9 +273,12 @@ class _LocalSchedulesView extends StatelessWidget {
           final schedule = schedules[index];
           final isActive = schedule.id == activeScheduleId;
           return ListTile(
-            title: Text(schedule.name,
-                style: TextStyle(
-                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal)),
+            title: Text(
+              schedule.name,
+              style: TextStyle(
+                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
             leading: Radio<int?>(
               value: schedule.id,
               groupValue: activeScheduleId,
@@ -286,16 +295,21 @@ class _LocalSchedulesView extends StatelessWidget {
                       ),
                       if (schedules.length > 1 && !isActive)
                         IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              color: Colors.red),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                          ),
                           onPressed: () => _confirmDelete(context, schedule),
                         ),
                     ],
                   )
                 : Tooltip(
-                  message: 'Default schedule cannot be edited',
-                  child: Icon(Icons.lock_outline, color: Theme.of(context).disabledColor),
-                ),
+                    message: 'Default schedule cannot be edited',
+                    child: Icon(
+                      Icons.lock_outline,
+                      color: Theme.of(context).disabledColor,
+                    ),
+                  ),
           );
         },
       ),
@@ -331,10 +345,17 @@ class _CloudSchedulesViewState extends State<_CloudSchedulesView> {
       builder: (context) => AlertDialog(
         title: const Text('Download Schedule?'),
         content: Text(
-            'This will create a local, editable copy of "${template.schedule.name}". Any required departments and subjects will be created automatically if they don\'t exist.'),
+          'This will create a local, editable copy of "${template.schedule.name}". Any required departments and subjects will be created automatically if they don\'t exist.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Download')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Download'),
+          ),
         ],
       ),
     );
@@ -345,14 +366,18 @@ class _CloudSchedulesViewState extends State<_CloudSchedulesView> {
     if (dbHelper == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Database not available. Please login again.')),
+          const SnackBar(
+            content: Text('Database not available. Please login again.'),
+          ),
         );
       }
       return;
     }
 
     try {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Downloading...')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Downloading...')));
       await dbHelper.copyCloudSchedule(template);
       await context.read<PlannerProvider>().fetchSchedules();
       if (!mounted) return;
@@ -363,11 +388,11 @@ class _CloudSchedulesViewState extends State<_CloudSchedulesView> {
       // Switch to the custom schedules tab to show the new schedule
       widget.tabController.animateTo(0);
     } catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).removeCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to copy schedule: $e')),
-        );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to copy schedule: $e')));
     }
   }
 
@@ -431,8 +456,9 @@ class _ModalitiesManagementTab extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               if (formKey.currentState!.validate()) {
@@ -446,9 +472,9 @@ class _ModalitiesManagementTab extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await context
-          .read<TeacherProvider>()
-          .addModalitySuggestion(nameController.text.trim());
+      await context.read<TeacherProvider>().addModalitySuggestion(
+        nameController.text.trim(),
+      );
     }
   }
 

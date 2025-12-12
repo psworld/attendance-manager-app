@@ -330,7 +330,7 @@ class _RecordedTodaySection extends StatelessWidget {
                   subject: subject,
                   teacherName: teacherName,
                 );
-              }).toList(),
+              }),
           ],
         );
       },
@@ -572,10 +572,10 @@ class _UpcomingClassCard extends StatelessWidget {
           ),
         )
         .then((_) {
-      if (context.mounted) {
-        _refreshAll(context);
-      }
-    });
+          if (context.mounted) {
+            _refreshAll(context);
+          }
+        });
   }
 
   void _showDetailsDialog(BuildContext context) {
@@ -585,7 +585,10 @@ class _UpcomingClassCard extends StatelessWidget {
         final teacherProvider = ctx.read<TeacherProvider>();
         final plannerProvider = ctx.read<PlannerProvider>();
         final departmentName =
-            teacherProvider.getDepartmentName(scheduledClass.subject.departmentId) ?? 'N/A';
+            teacherProvider.getDepartmentName(
+              scheduledClass.subject.departmentId,
+            ) ??
+            'N/A';
 
         return Padding(
           padding: const EdgeInsets.all(16.0),
@@ -593,14 +596,19 @@ class _UpcomingClassCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(scheduledClass.subject.name, style: Theme.of(context).textTheme.headlineSmall),
+              Text(
+                scheduledClass.subject.name,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
               const SizedBox(height: 8),
               Text('Department: $departmentName'),
               Text(
                 'Time: ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
               ),
-              if (scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
-              if (scheduledClass.modality != null) Text('Modality: ${scheduledClass.modality}'),
+              if (scheduledClass.teacher != null)
+                Text('Teacher: ${scheduledClass.teacher!.name}'),
+              if (scheduledClass.modality != null)
+                Text('Modality: ${scheduledClass.modality}'),
               const Divider(height: 24),
               Wrap(
                 spacing: 8,
@@ -609,16 +617,27 @@ class _UpcomingClassCard extends StatelessWidget {
                   if (scheduledClass.exceptionId != null)
                     TextButton.icon(
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      label: const Text('Delete One-off Class', style: TextStyle(color: Colors.red)),
+                      label: const Text(
+                        'Delete One-off Class',
+                        style: TextStyle(color: Colors.red),
+                      ),
                       onPressed: () async {
-                        await plannerProvider.deleteScheduleException(scheduledClass.exceptionId!);
+                        await plannerProvider.deleteScheduleException(
+                          scheduledClass.exceptionId!,
+                        );
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                     )
                   else if (scheduledClass.timetableId != null)
                     TextButton.icon(
-                      icon: const Icon(Icons.event_busy_outlined, color: Colors.orange),
-                      label: const Text('Cancel Class for Today', style: TextStyle(color: Colors.orange)),
+                      icon: const Icon(
+                        Icons.event_busy_outlined,
+                        color: Colors.orange,
+                      ),
+                      label: const Text(
+                        'Cancel Class for Today',
+                        style: TextStyle(color: Colors.orange),
+                      ),
                       onPressed: () async {
                         final exception = ScheduleException(
                           date: scheduledClass.date,
@@ -641,7 +660,8 @@ class _UpcomingClassCard extends StatelessWidget {
                           isScrollControlled: true,
                           builder: (_) => AddEditScheduleDialog(
                             timetableEntry: scheduledClass.timetableEntry!,
-                            scheduleId: scheduledClass.timetableEntry!.scheduleId,
+                            scheduleId:
+                                scheduledClass.timetableEntry!.scheduleId,
                           ),
                         );
                       },
@@ -666,7 +686,10 @@ class _UpcomingClassCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(scheduledClass.subject.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              scheduledClass.subject.name,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             Text(
               '${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
             ),
@@ -684,7 +707,9 @@ class _UpcomingClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final classDate = scheduledClass.date;
-    final bool isPast = classDate.isBefore(DateTime(now.year, now.month, now.day));
+    final bool isPast = classDate.isBefore(
+      DateTime(now.year, now.month, now.day),
+    );
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -710,7 +735,8 @@ class _UpcomingClassCard extends StatelessWidget {
               Text(
                 '${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.startTime}"))} - ${DateFormat.jm().format(DateTime.parse("2022-01-01 ${scheduledClass.endTime}"))}',
               ),
-              if (scheduledClass.teacher != null) Text('Teacher: ${scheduledClass.teacher!.name}'),
+              if (scheduledClass.teacher != null)
+                Text('Teacher: ${scheduledClass.teacher!.name}'),
               if (scheduledClass.modality != null)
                 Chip(
                   label: Text(scheduledClass.modality!),
@@ -721,19 +747,29 @@ class _UpcomingClassCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   FilledButton.icon(
-                    onPressed: () => _markAttendance(context, AttendanceStatus.missed),
-                    onLongPress: () => _showMarkingScreen(context, AttendanceStatus.missed),
+                    onPressed: () =>
+                        _markAttendance(context, AttendanceStatus.missed),
+                    onLongPress: () =>
+                        _showMarkingScreen(context, AttendanceStatus.missed),
                     icon: const Icon(Icons.close),
                     label: const Text('Missed'),
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.red.shade700,
+                      foregroundColor: Colors.white,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: () => _markAttendance(context, AttendanceStatus.attended),
-                    onLongPress: () => _showMarkingScreen(context, AttendanceStatus.attended),
+                    onPressed: () =>
+                        _markAttendance(context, AttendanceStatus.attended),
+                    onLongPress: () =>
+                        _showMarkingScreen(context, AttendanceStatus.attended),
                     icon: const Icon(Icons.check),
                     label: const Text('Attended'),
-                    style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.green.shade700,
+                      foregroundColor: Colors.white,
+                    ),
                   ),
                 ],
               ),

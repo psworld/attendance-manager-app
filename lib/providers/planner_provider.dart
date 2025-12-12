@@ -36,9 +36,9 @@ class PlannerProvider extends ChangeNotifier {
     required DatabaseHelper? dbHelper,
     required SubjectRepository subjectRepository,
     required TeacherRepository teacherRepository,
-  })  : _dbHelper = dbHelper,
-        _subjectRepository = subjectRepository,
-        _teacherRepository = teacherRepository {
+  }) : _dbHelper = dbHelper,
+       _subjectRepository = subjectRepository,
+       _teacherRepository = teacherRepository {
     if (_dbHelper != null) {
       _initialize();
     }
@@ -56,7 +56,7 @@ class PlannerProvider extends ChangeNotifier {
   Future<void> _initialize() async {
     if (_dbHelper == null) return;
     final prefsFuture = SharedPreferences.getInstance();
-    final schedulesFuture = _dbHelper!.getAllSchedules();
+    final schedulesFuture = _dbHelper.getAllSchedules();
 
     final prefs = await prefsFuture;
     _schedules = await schedulesFuture;
@@ -89,28 +89,28 @@ class PlannerProvider extends ChangeNotifier {
 
   Future<void> fetchSchedules() async {
     if (_dbHelper == null) return;
-    _schedules = await _dbHelper!.getAllSchedules();
+    _schedules = await _dbHelper.getAllSchedules();
     notifyListeners();
   }
 
   Future<void> addSchedule(String name) async {
     if (_dbHelper == null) return;
     final newSchedule = Schedule(name: name);
-    final id = await _dbHelper!.insertSchedule(newSchedule);
+    final id = await _dbHelper.insertSchedule(newSchedule);
     await fetchSchedules();
     await setActiveSchedule(id);
   }
 
   Future<void> updateSchedule(Schedule schedule) async {
     if (_dbHelper == null) return;
-    await _dbHelper!.updateSchedule(schedule);
+    await _dbHelper.updateSchedule(schedule);
     await fetchSchedules();
   }
 
   Future<void> deleteSchedule(int id) async {
     if (_dbHelper == null) return;
     final wasActive = _activeScheduleId == id;
-    await _dbHelper!.deleteSchedule(id);
+    await _dbHelper.deleteSchedule(id);
     await fetchSchedules();
 
     if (wasActive) {
@@ -129,7 +129,7 @@ class PlannerProvider extends ChangeNotifier {
 
   Future<void> fetchTimetable() async {
     if (_activeScheduleId == null || _dbHelper == null) return;
-    _timetable = await _dbHelper!.getAllTimetableEntries(_activeScheduleId!);
+    _timetable = await _dbHelper.getAllTimetableEntries(_activeScheduleId!);
     notifyListeners();
   }
 
@@ -154,7 +154,11 @@ class PlannerProvider extends ChangeNotifier {
 
     final now = DateTime.now();
     for (int i = 0; i < days; i++) {
-      final dateToLoad = DateTime(now.year, now.month, now.day).add(Duration(days: _loadedDays));
+      final dateToLoad = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).add(Duration(days: _loadedDays));
       final newClasses = await _getCombinedScheduleForDate(dateToLoad);
       _upcomingClasses.addAll(newClasses);
       _loadedDays++;
@@ -171,7 +175,8 @@ class PlannerProvider extends ChangeNotifier {
   }
 
   Future<List<ScheduledClassView>> _getCombinedScheduleForDate(
-      DateTime date) async {
+    DateTime date,
+  ) async {
     if (_activeScheduleId == null || _dbHelper == null) return [];
 
     final allSubjects = await _subjectRepository.getAllSubjects();
@@ -179,26 +184,34 @@ class PlannerProvider extends ChangeNotifier {
     final subjectMap = {for (var s in allSubjects) s.id: s};
     final teacherMap = {for (var t in allTeachers) t.id: t};
 
-    final recordsForDate = await _dbHelper!.getRecordsForDate(date);
+    final recordsForDate = await _dbHelper.getRecordsForDate(date);
 
     // Also fetch today's records if we are checking a future date. This is a
     // workaround for cases where attendance is marked in advance but incorrectly
     // timestamped with DateTime.now(). This ensures the upcoming class is still
     // correctly filtered from the list.
     final today = DateTime.now();
-    final isCheckingToday = date.year == today.year && date.month == today.month && date.day == today.day;
+    final isCheckingToday =
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
 
     List<AttendanceRecord> relevantRecords = List.of(recordsForDate);
     if (!isCheckingToday) {
-      final recordsForToday = await _dbHelper!.getRecordsForDate(today);
+      final recordsForToday = await _dbHelper.getRecordsForDate(today);
       relevantRecords.addAll(recordsForToday);
     }
 
-    final recurringEntries =
-        await _dbHelper!.getTimetableEntriesForDay(date.weekday, _activeScheduleId!);
+    final recurringEntries = await _dbHelper.getTimetableEntriesForDay(
+      date.weekday,
+      _activeScheduleId!,
+    );
 
-    final exceptions = await _dbHelper!
-        .getScheduleExceptionsForDateRange(date, date, _activeScheduleId!);
+    final exceptions = await _dbHelper.getScheduleExceptionsForDateRange(
+      date,
+      date,
+      _activeScheduleId!,
+    );
     final cancelledIds = exceptions
         .where((e) => e.status == ExceptionStatus.cancelled)
         .map((e) => e.timetableId)
@@ -210,25 +223,30 @@ class PlannerProvider extends ChangeNotifier {
       if (cancelledIds.contains(entry.id)) continue;
 
       // Check if a record exists, first by ID, then by fallback details for malformed records.
-      bool alreadyRecorded = relevantRecords.any((record) =>
-          (record.timetableEntryId != null && record.timetableEntryId == entry.id) ||
-          (record.timetableEntryId == null &&
-              record.subjectId == entry.subjectId &&
-              record.startTime == entry.startTime));
+      bool alreadyRecorded = relevantRecords.any(
+        (record) =>
+            (record.timetableEntryId != null &&
+                record.timetableEntryId == entry.id) ||
+            (record.timetableEntryId == null &&
+                record.subjectId == entry.subjectId &&
+                record.startTime == entry.startTime),
+      );
 
       if (alreadyRecorded) continue;
 
       if (subjectMap.containsKey(entry.subjectId)) {
-        schedule.add(ScheduledClassView(
-          date: date,
-          startTime: entry.startTime,
-          endTime: entry.endTime,
-          subject: subjectMap[entry.subjectId]!,
-          teacher: teacherMap[entry.teacherId],
-          timetableId: entry.id,
-          modality: entry.modality,
-          timetableEntry: entry,
-        ));
+        schedule.add(
+          ScheduledClassView(
+            date: date,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            subject: subjectMap[entry.subjectId]!,
+            teacher: teacherMap[entry.teacherId],
+            timetableId: entry.id,
+            modality: entry.modality,
+            timetableEntry: entry,
+          ),
+        );
       }
     }
 
@@ -237,24 +255,28 @@ class PlannerProvider extends ChangeNotifier {
           exception.subjectId != null &&
           subjectMap.containsKey(exception.subjectId)) {
         // Check if a record exists, first by ID, then by fallback details for malformed records.
-        bool alreadyRecorded = relevantRecords.any((record) =>
-            (record.scheduleExceptionId != null &&
-                record.scheduleExceptionId == exception.id) ||
-            (record.scheduleExceptionId == null &&
-                record.subjectId == exception.subjectId &&
-                record.startTime == exception.startTime));
+        bool alreadyRecorded = relevantRecords.any(
+          (record) =>
+              (record.scheduleExceptionId != null &&
+                  record.scheduleExceptionId == exception.id) ||
+              (record.scheduleExceptionId == null &&
+                  record.subjectId == exception.subjectId &&
+                  record.startTime == exception.startTime),
+        );
 
         if (alreadyRecorded) continue;
 
-        schedule.add(ScheduledClassView(
-          date: date,
-          startTime: exception.startTime!,
-          endTime: exception.endTime!,
-          subject: subjectMap[exception.subjectId]!,
-          teacher: teacherMap[exception.teacherId],
-          exceptionId: exception.id,
-          modality: exception.modality,
-        ));
+        schedule.add(
+          ScheduledClassView(
+            date: date,
+            startTime: exception.startTime!,
+            endTime: exception.endTime!,
+            subject: subjectMap[exception.subjectId]!,
+            teacher: teacherMap[exception.teacherId],
+            exceptionId: exception.id,
+            modality: exception.modality,
+          ),
+        );
       }
     }
 
@@ -263,31 +285,31 @@ class PlannerProvider extends ChangeNotifier {
 
   Future<void> addTimetableEntry(TimetableEntry entry) async {
     if (_dbHelper == null) return;
-    await _dbHelper!.insertTimetableEntry(entry);
+    await _dbHelper.insertTimetableEntry(entry);
     await loadInitialSchedule();
   }
 
   Future<void> updateTimetableEntry(TimetableEntry entry) async {
     if (_dbHelper == null) return;
-    await _dbHelper!.updateTimetableEntry(entry);
+    await _dbHelper.updateTimetableEntry(entry);
     await loadInitialSchedule();
   }
 
   Future<void> deleteTimetableEntry(int id) async {
     if (_dbHelper == null) return;
-    await _dbHelper!.deleteTimetableEntry(id);
+    await _dbHelper.deleteTimetableEntry(id);
     await loadInitialSchedule();
   }
 
   Future<void> addScheduleException(ScheduleException exception) async {
     if (_dbHelper == null) return;
-    await _dbHelper!.insertScheduleException(exception);
+    await _dbHelper.insertScheduleException(exception);
     await loadInitialSchedule();
   }
 
   Future<void> deleteScheduleException(int id) async {
     if (_dbHelper == null) return;
-    await _dbHelper!.deleteScheduleException(id);
+    await _dbHelper.deleteScheduleException(id);
     await loadInitialSchedule();
   }
 }
