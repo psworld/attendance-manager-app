@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:attendance_manager_app/models/department.dart';
 import 'package:attendance_manager_app/models/schedule.dart';
 import 'package:attendance_manager_app/models/schedule_exception.dart';
+import 'package:attendance_manager_app/models/teacher.dart';
+import 'package:attendance_manager_app/models/subject.dart';
 import 'package:attendance_manager_app/models/timetable_entry.dart';
 import 'package:attendance_manager_app/services/cloud_schedule_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
-import '../models/attendance_record.dart';
+import 'package:attendance_manager_app/models/attendance_record.dart';
 
 class DatabaseHelper {
   static const _databaseVersion = 16;
@@ -94,7 +97,7 @@ class DatabaseHelper {
     }
   }
 
-  Future<void> _dropAllTables(Database db) async {
+  Future<void> _dropAllTables(DatabaseExecutor db) async {
     final batch = db.batch();
     batch.execute('DROP TABLE IF EXISTS $tableRecords');
     batch.execute('DROP TABLE IF EXISTS $tableScheduleExceptions');
@@ -107,7 +110,7 @@ class DatabaseHelper {
     await batch.commit(noResult: true);
   }
 
-  Future<void> _createAllTables(Database db) async {
+  Future<void> _createAllTables(DatabaseExecutor db) async {
     final batch = db.batch();
 
     batch.execute('''
@@ -585,5 +588,148 @@ class DatabaseHelper {
       tableModalitySuggestions: await db.query(tableModalitySuggestions),
     };
     return tables;
+  }
+
+  Future<Map<int, int>> restoreBackup(Map<String, dynamic> dbData) async {
+    final db = await database;
+    final scheduleIdMap = <int, int>{}; // Map old schedule IDs to new ones
+
+    return await db.transaction((txn) async {
+      // 1. Clear all existing data
+      await _dropAllTables(
+        txn,
+      ); // Pass txn to ensure it's part of the transaction
+      await _createAllTables(txn); // Pass txn to recreate tables
+
+      // 2. Restore Departments
+      final deptIdMap = <int, int>{};
+      for (var row in (dbData[tableDepartments] as List? ?? [])) {
+        final oldId = row['id'];
+        final newDept = Department.fromMap(row)..id = null;
+        final newId = await txn.insert(tableDepartments, newDept.toMap());
+        deptIdMap[oldId] = newId;
+      }
+
+      // 3. Restore Modality Suggestions
+      for (var row in (dbData[tableModalitySuggestions] as List? ?? [])) {
+        await txn.insert(tableModalitySuggestions, row as Map<String, Object?>);
+      }
+
+      // 4. Restore Schedules
+      // Note: _createAllTables inserts a default schedule. We should remove it or manage overlap.
+      // Since we dropped tables, we have a fresh start.
+      // However, _createAllTables inserts 'Default Schedule'. Let's delete it to match backup exactly if needed,
+      // or we can keep it if the backup doesn't have it.
+      // Easiest is to delete what _createAllTables made to ensure clean slate.
+      await txn.delete(tableSchedules);
+
+      for (var row in (dbData[tableSchedules] as List? ?? [])) {
+        final oldId = row['id'];
+        final newSchedule = Schedule.fromMap(row)..id = null;
+        final newId = await txn.insert(tableSchedules, newSchedule.toMap());
+        scheduleIdMap[oldId] = newId;
+      }
+
+      // 5. Restore Teachers
+      final teacherIdMap = <int, int>{};
+      for (var row in (dbData[tableTeachers] as List? ?? [])) {
+        final oldId = row['id'];
+        final newTeacher = Teacher.fromMap(row)
+          ..id = null
+          ..departmentId = deptIdMap[row['departmentId']]!;
+        final newId = await txn.insert(tableTeachers, newTeacher.toMap());
+        teacherIdMap[oldId] = newId;
+      }
+
+      // 6. Restore Subjects
+      final subjectIdMap = <int, int>{};
+      for (var row in (dbData[tableSubjects] as List? ?? [])) {
+        final oldId = row['id'];
+        final newSubject = Subject.fromMap(row)
+          ..id = null
+          ..departmentId = deptIdMap[row['departmentId']]!;
+        final newId = await txn.insert(tableSubjects, newSubject.toMap());
+        subjectIdMap[oldId] = newId;
+      }
+
+      // 7. Restore Timetable
+      final timetableIdMap = <int, int>{};
+      for (var row in (dbData[tableTimetable] as List? ?? [])) {
+        final oldId = row['id'];
+        final oldEntry = TimetableEntry.fromMap(row);
+        final newEntry = TimetableEntry(
+          subjectId: subjectIdMap[oldEntry.subjectId]!,
+          dayOfWeek: oldEntry.dayOfWeek,
+          startTime: oldEntry.startTime,
+          endTime: oldEntry.endTime,
+          teacherId: oldEntry.teacherId == null
+              ? null
+              : teacherIdMap[oldEntry.teacherId],
+          modality: oldEntry.modality,
+          scheduleId: scheduleIdMap[oldEntry.scheduleId]!,
+          classCount: oldEntry.classCount,
+          groupId: oldEntry.groupId,
+        );
+        final newId = await txn.insert(tableTimetable, newEntry.toMap());
+        timetableIdMap[oldId] = newId;
+      }
+
+      // 8. Restore Schedule Exceptions
+      final scheduleExceptionIdMap = <int, int>{};
+      for (var row in (dbData[tableScheduleExceptions] as List? ?? [])) {
+        final oldId = row['id'];
+        final oldException = ScheduleException.fromMap(row);
+        final newException = ScheduleException(
+          date: oldException.date,
+          status: oldException.status,
+          scheduleId: scheduleIdMap[oldException.scheduleId]!,
+          timetableId: oldException.timetableId == null
+              ? null
+              : timetableIdMap[oldException.timetableId],
+          subjectId: oldException.subjectId == null
+              ? null
+              : subjectIdMap[oldException.subjectId],
+          startTime: oldException.startTime,
+          endTime: oldException.endTime,
+          teacherId: oldException.teacherId == null
+              ? null
+              : teacherIdMap[oldException.teacherId],
+          modality: oldException.modality,
+        );
+        final newId = await txn.insert(
+          tableScheduleExceptions,
+          newException.toMap(),
+        );
+        scheduleExceptionIdMap[oldId] = newId;
+      }
+
+      // 9. Restore Records
+      for (var row in (dbData[tableRecords] as List? ?? [])) {
+        final oldRecord = AttendanceRecord.fromMap(row);
+        final newRecord = AttendanceRecord(
+          subjectId: subjectIdMap[oldRecord.subjectId]!,
+          timestamp: oldRecord.timestamp,
+          status: oldRecord.status,
+          remark: oldRecord.remark,
+          teacherId: oldRecord.teacherId == null
+              ? null
+              : teacherIdMap[oldRecord.teacherId],
+          modality: oldRecord.modality,
+          classCount: oldRecord.classCount,
+          objective: oldRecord.objective,
+          startTime: oldRecord.startTime,
+          endTime: oldRecord.endTime,
+          timetableEntryId: oldRecord.timetableEntryId == null
+              ? null
+              : timetableIdMap[oldRecord.timetableEntryId],
+          scheduleExceptionId: oldRecord.scheduleExceptionId == null
+              ? null
+              : scheduleExceptionIdMap[oldRecord.scheduleExceptionId],
+        );
+        await txn.insert(tableRecords, newRecord.toMap());
+      }
+
+      return scheduleIdMap;
+    });
   }
 }

@@ -29,6 +29,8 @@ dependencies:
   sqflite_common_ffi: ^2.3.6
   sqflite_common_ffi_web: ^1.0.1+1
   shared_preferences: ^2.5.3
+  crypto: ^3.0.3
+  package_info_plus: ^8.1.2
 
 dev_dependencies:
   flutter_test:

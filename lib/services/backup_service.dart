@@ -1,20 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:attendance_manager_app/models/schedule.dart';
-import 'package:attendance_manager_app/models/schedule_exception.dart';
-import 'package:attendance_manager_app/models/timetable_entry.dart';
 import 'package:attendance_manager_app/providers/planner_provider.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database_helper.dart';
-import '../models/attendance_record.dart';
-import '../models/department.dart';
-import '../models/subject.dart';
-import '../models/teacher.dart';
 import '../providers/subject_provider.dart';
 import '../providers/teacher_provider.dart';
 
@@ -37,31 +32,52 @@ class BackupService {
     try {
       final allDbData = await dbHelper.getAllDataForBackup();
       final prefs = await SharedPreferences.getInstance();
-      final activeScheduleId = prefs.getInt(_activeSchedulePrefKey);
+      var activeScheduleId = prefs.getInt(_activeSchedulePrefKey);
 
-      final backupData = {
+      // Sanitize: If activeScheduleId refers to a non-existent schedule, don't back it up as is
+      final schedules = allDbData[DatabaseHelper.tableSchedules] as List;
+      final scheduleIds = schedules.map((s) => s['id']).toSet();
+      if (!scheduleIds.contains(activeScheduleId)) {
+        activeScheduleId = null;
+      }
+
+      final dataToBackup = {
         'database': allDbData,
         'preferences': {'active_schedule_id': activeScheduleId},
       };
 
-      final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
-      // **FIX**: Convert the JSON string to bytes (Uint8List) before saving.
+      // Create checksum
+      final jsonForChecksum = jsonEncode(dataToBackup);
+      final checksum = sha256.convert(utf8.encode(jsonForChecksum)).toString();
+
+      final packageInfo = await PackageInfo.fromPlatform();
+
+      // Final backup structure
+      final backupFileContent = {
+        'metadata': {
+          'version': 1,
+          'timestamp': DateTime.now().toIso8601String(),
+          'appVersion': packageInfo.version,
+          'buildNumber': packageInfo.buildNumber,
+        },
+        'data': dataToBackup,
+        'checksum': checksum,
+      };
+
+      final jsonString = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(backupFileContent);
       final Uint8List fileBytes = Uint8List.fromList(utf8.encode(jsonString));
 
       final timestamp = DateFormat('yyyy-MM-dd_HHmmss').format(DateTime.now());
       final fileName = 'attendance_backup_$timestamp.json';
 
-      // **FIX**: Pass the bytes directly to the saveFile method for mobile platforms.
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save Attendance Backup',
         fileName: fileName,
-        bytes: kIsWeb
-            ? null
-            : fileBytes, // On web, we can't save bytes directly this way, but on mobile this is required.
+        bytes: fileBytes,
       );
 
-      // For web, if path is null it means we need to handle the download differently
-      // For mobile, if path is null, the user cancelled.
       if (path == null && !kIsWeb) {
         if (context.mounted) {
           ScaffoldMessenger.of(
@@ -71,10 +87,7 @@ class BackupService {
         return;
       }
 
-      // **FIX**: On desktop, the file is created but empty, so we still need to write to it.
-      // On mobile, the file is already saved with content, so 'path' might be null but the operation is complete.
       if (path != null) {
-        // This will primarily run on desktop
         final file = File(path);
         await file.writeAsBytes(fileBytes);
       }
@@ -118,160 +131,46 @@ class BackupService {
         jsonString = await File(path).readAsString();
       }
 
-      final data = jsonDecode(jsonString);
-      final dbData = data['database'] as Map<String, dynamic>;
-      final prefsData = data['preferences'] as Map<String, dynamic>;
+      final decoded = jsonDecode(jsonString);
+      Map<String, dynamic> dataToRestore;
 
-      // Clear all existing data first
-      await dbHelper.clearAllData();
-      final db = await dbHelper.database;
+      // Check format
+      if (decoded is Map<String, dynamic> &&
+          decoded.containsKey('metadata') &&
+          decoded.containsKey('checksum')) {
+        // New format
+        final dataSection = decoded['data'];
+        final storedChecksum = decoded['checksum'];
 
-      // Declare maps outside the transaction scope
-      final deptIdMap = <int, int>{};
-      final scheduleIdMap = <int, int>{};
-      final teacherIdMap = <int, int>{};
-      final subjectIdMap = <int, int>{};
-      final timetableIdMap = <int, int>{};
-      final scheduleExceptionIdMap = <int, int>{};
+        // Verify Checksum
+        final jsonForCalculation = jsonEncode(dataSection);
+        final calculatedChecksum = sha256
+            .convert(utf8.encode(jsonForCalculation))
+            .toString();
 
-      await db.transaction((txn) async {
-        // Restore departments
-        for (var row in (dbData[DatabaseHelper.tableDepartments] as List)) {
-          final oldId = row['id'];
-          final newDept = Department.fromMap(row)..id = null;
-          final newId = await txn.insert(
-            DatabaseHelper.tableDepartments,
-            newDept.toMap(),
-          );
-          deptIdMap[oldId] = newId;
+        if (storedChecksum != calculatedChecksum) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Error: File corrupted (Checksum mismatch).'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+          return;
         }
+        dataToRestore = dataSection as Map<String, dynamic>;
+      } else {
+        // Legacy format
+        // Assuming the root object is the data
+        dataToRestore = decoded as Map<String, dynamic>;
+      }
 
-        // Restore modality suggestions
-        for (var row
-            in (dbData[DatabaseHelper.tableModalitySuggestions] as List)) {
-          await txn.insert(
-            DatabaseHelper.tableModalitySuggestions,
-            row as Map<String, Object?>,
-          );
-        }
+      final dbData = dataToRestore['database'] as Map<String, dynamic>;
+      final prefsData = dataToRestore['preferences'] as Map<String, dynamic>;
 
-        // Restore schedules
-        await txn.delete(
-          DatabaseHelper.tableSchedules,
-        ); // Delete default schedule
-        for (var row in (dbData[DatabaseHelper.tableSchedules] as List)) {
-          final oldId = row['id'];
-          final newSchedule = Schedule.fromMap(row)..id = null;
-          final newId = await txn.insert(
-            DatabaseHelper.tableSchedules,
-            newSchedule.toMap(),
-          );
-          scheduleIdMap[oldId] = newId;
-        }
-
-        // Restore teachers
-        for (var row in (dbData[DatabaseHelper.tableTeachers] as List)) {
-          final oldId = row['id'];
-          final newTeacher = Teacher.fromMap(row)
-            ..id = null
-            ..departmentId = deptIdMap[row['departmentId']]!;
-          final newId = await txn.insert(
-            DatabaseHelper.tableTeachers,
-            newTeacher.toMap(),
-          );
-          teacherIdMap[oldId] = newId;
-        }
-
-        // Restore subjects
-        for (var row in (dbData[DatabaseHelper.tableSubjects] as List)) {
-          final oldId = row['id'];
-          final newSubject = Subject.fromMap(row)
-            ..id = null
-            ..departmentId = deptIdMap[row['departmentId']]!;
-          final newId = await txn.insert(
-            DatabaseHelper.tableSubjects,
-            newSubject.toMap(),
-          );
-          subjectIdMap[oldId] = newId;
-        }
-
-        // Restore timetable
-        for (var row in (dbData[DatabaseHelper.tableTimetable] as List)) {
-          final oldId = row['id'];
-          final oldEntry = TimetableEntry.fromMap(row);
-          final newEntry = TimetableEntry(
-            subjectId: subjectIdMap[oldEntry.subjectId]!,
-            dayOfWeek: oldEntry.dayOfWeek,
-            startTime: oldEntry.startTime,
-            endTime: oldEntry.endTime,
-            teacherId: oldEntry.teacherId == null
-                ? null
-                : teacherIdMap[oldEntry.teacherId],
-            modality: oldEntry.modality,
-            scheduleId: scheduleIdMap[oldEntry.scheduleId]!,
-          );
-          final newId = await txn.insert(
-            DatabaseHelper.tableTimetable,
-            newEntry.toMap(),
-          );
-          timetableIdMap[oldId] = newId;
-        }
-
-        // Restore schedule exceptions
-        for (var row
-            in (dbData[DatabaseHelper.tableScheduleExceptions] as List)) {
-          final oldId = row['id'];
-          final oldException = ScheduleException.fromMap(row);
-          final newException = ScheduleException(
-            date: oldException.date,
-            status: oldException.status,
-            scheduleId: scheduleIdMap[oldException.scheduleId]!,
-            timetableId: oldException.timetableId == null
-                ? null
-                : timetableIdMap[oldException.timetableId],
-            subjectId: oldException.subjectId == null
-                ? null
-                : subjectIdMap[oldException.subjectId],
-            startTime: oldException.startTime,
-            endTime: oldException.endTime,
-            teacherId: oldException.teacherId == null
-                ? null
-                : teacherIdMap[oldException.teacherId],
-            modality: oldException.modality,
-          );
-          final newId = await txn.insert(
-            DatabaseHelper.tableScheduleExceptions,
-            newException.toMap(),
-          );
-          scheduleExceptionIdMap[oldId] = newId;
-        }
-
-        // Restore records
-        for (var row in (dbData[DatabaseHelper.tableRecords] as List)) {
-          final oldRecord = AttendanceRecord.fromMap(row);
-          final newRecord = AttendanceRecord(
-            subjectId: subjectIdMap[oldRecord.subjectId]!,
-            timestamp: oldRecord.timestamp,
-            status: oldRecord.status,
-            remark: oldRecord.remark,
-            teacherId: oldRecord.teacherId == null
-                ? null
-                : teacherIdMap[oldRecord.teacherId],
-            modality: oldRecord.modality,
-            classCount: oldRecord.classCount,
-            objective: oldRecord.objective,
-            startTime: oldRecord.startTime,
-            endTime: oldRecord.endTime,
-            timetableEntryId: oldRecord.timetableEntryId == null
-                ? null
-                : timetableIdMap[oldRecord.timetableEntryId],
-            scheduleExceptionId: oldRecord.scheduleExceptionId == null
-                ? null
-                : scheduleExceptionIdMap[oldRecord.scheduleExceptionId],
-          );
-          await txn.insert(DatabaseHelper.tableRecords, newRecord.toMap());
-        }
-      });
+      // Perform atomic restore
+      final scheduleIdMap = await dbHelper.restoreBackup(dbData);
 
       // Restore preferences
       final oldActiveScheduleId = prefsData['active_schedule_id'];
